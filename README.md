@@ -1,0 +1,362 @@
+# İznik 3D Rehber
+
+İznik 3D Rehber; İznik'in tarihi eserlerini harita tabanlı, 3D modellerle desteklenmiş, çok dilli, sesli anlatımlı ve rota planlamalı bir dijital gezi deneyimine dönüştürmeyi amaçlayan bir Progressive Web App (PWA) projesidir.
+
+> **Proje durumu:** Aktif geliştirme / v1 kapsamı
+>
+> **Teknik spesifikasyon:** `spec.md` — v1.2, güvenlik odaklı teknik ve güvenlik spesifikasyonu
+
+## Proje Hakkında
+
+İznik'in tarihî mirasını yalnızca statik bilgi sayfalarıyla sunmak yerine; harita, 3D modeller, sesli anlatım, rota planlama, konum tabanlı keşif ve çevrimdışı erişimi tek bir deneyimde birleştirmeyi hedefler.
+
+Uygulama ilk aşamada tek şehir (İznik) için tasarlanmış olsa da mimarisi ileride farklı şehirlere genişlemeye, Mapbox'tan MapLibre'ye geçmeye ve web/PWA uygulamasından Native/Capacitor uygulamasına dönüşmeye uygun olacak şekilde kurgulanmıştır.
+
+## Öne Çıkan Özellikler
+
+- **Tarihî eser haritası:** İznik'teki eserlerin konum tabanlı keşfi
+- **3D içerik:** Tarihî yapıların GLB/GLTF modellerinin görüntülenmesi
+- **Sesli anlatım:** Eser ve hikâye içeriklerinin sesli sunumu
+- **Çoklu dil:** Çok dilli içerik ve çeviri altyapısı
+- **Rota planlama:** Hazır rota temaları ve kullanıcı odaklı rota oluşturma
+- **Konum tabanlı keşif:** Ön planda canlı konum kullanımı ve yakındaki içerik önerileri
+- **Offline deneyim:** PWA, service worker ve versiyonlanmış offline paketleri
+- **Favoriler ve rozetler:** Anonim kullanım destekli kişiselleştirme ve gamification
+- **QR entegrasyonu:** Tarihî eserlere güvenli QR/deep-link erişimi
+- **Fotoğraf noktaları:** Ziyaretçiler için önerilen fotoğraf noktaları
+- **Sosyal paylaşım:** İçeriklerin paylaşılabilmesi
+- **Yönetim paneli:** Şehir, eser, 3D model, ses, rota, etkinlik, restorasyon, mekan ve medya yönetimi
+- **Sponsorlu yemek/mola önerileri:** Tarihî içerikten ayrı, açıkça etiketlenen ve sınırlandırılan öneri sistemi
+
+Bu özellikler v1 kapsamındaki ürün hedefleri olarak tanımlanmıştır; tamamlanma durumu için repository'deki güncel kod ve testler esas alınmalıdır.
+
+## Neden 3D Rehber?
+
+Klasik dijital gezi rehberleri çoğunlukla metin, fotoğraf ve harita katmanında kalır. İznik 3D Rehber ise tarihî mekânları mekânsal bağlamı içinde keşfetmeyi; 3D modeller, sesli anlatım, rota, QR ve offline deneyimi aynı akışta birleştirmeyi hedefler.
+
+Projenin önemli bir tasarım ilkesi de sponsorlu içeriğin tarihî içeriklerin güvenilirliğini etkilememesidir. Sponsorlu mekanlar yalnızca yemek ve mola önerilerinde kullanılmalı ve kullanıcıya açıkça "Sponsorlu" olarak gösterilmelidir.
+
+## Teknik Mimari
+
+```text
+                        ┌─────────────────────────┐
+                        │        Kullanıcı         │
+                        │       Web / PWA         │
+                        └────────────┬────────────┘
+                                     │
+                                     ▼
+                        ┌─────────────────────────┐
+                        │       Next.js App       │
+                        │  UI + Server + API      │
+                        └────────────┬────────────┘
+                                     │
+                    ┌────────────────┼────────────────┐
+                    │                │                │
+                    ▼                ▼                ▼
+              ┌───────────┐    ┌───────────┐   ┌─────────────┐
+              │ Database  │    │   Media   │   │  External   │
+              │ / Prisma  │    │ CDN/Store │   │  Services   │
+              └───────────┘    └───────────┘   └──────┬──────┘
+                                                       │
+                                      ┌────────────────┼─────────────┐
+                                      │                │             │
+                                      ▼                ▼             ▼
+                                   Mapbox          OpenStreetMap   Analytics
+```
+
+Temel mimari prensipleri:
+
+- Tüm yetki kontrolleri server-side yapılır.
+- Client tarafından gönderilen hiçbir veri güvenilir kabul edilmez.
+- Public API yalnızca `published` içerikleri döndürür.
+- Admin API authentication ve authorization gerektirir.
+- Least privilege, fail-closed ve defense-in-depth yaklaşımı kullanılır.
+- Secret ve API key'ler client bundle içine gömülmez.
+- Dış servis çağrıları allowlist, timeout ve retry kurallarına tabidir.
+- Public içerik ile admin içerik arasında net izolasyon bulunur.
+
+## Güvenlik Odaklı Tasarım
+
+Güvenlik bu projede sonradan eklenen bir katman değil, özellik geliştirme sürecinin bir parçasıdır.
+
+### Kimlik Doğrulama ve Yetkilendirme
+
+- Admin paneli authentication gerektirir.
+- Privileged roller için MFA zorunludur.
+- RBAC uygulanır.
+- Şehir bazlı erişim kapsamı desteklenir.
+- Editor rolü publish yetkisine sahip değildir.
+- Pasifleştirilen admin kullanıcılarının oturumları sonlandırılır.
+- Kritik işlemler audit log'a yazılır.
+
+### API Güvenliği
+
+- Server-side input validation
+- Güvenli hata yönetimi
+- Rate limiting
+- Pagination ve payload limitleri
+- CORS allowlist
+- Secure session/cookie policy
+- CSRF koruması
+- XSS ve injection korumaları
+- Open redirect ve SSRF korumaları
+- Public içerikte `published` filtreleri
+
+### Dosya ve Medya Güvenliği
+
+3D model, ses ve görsel yüklemeleri ayrı bir güvenlik pipeline'ından geçecek şekilde tasarlanmıştır:
+
+- MIME type doğrulaması
+- Magic-byte doğrulaması
+- Extension allowlist
+- Dosya boyutu ve medya limitleri
+- 3D polygon/texture limitleri
+- Audio süre sınırı
+- Metadata temizleme
+- Checksum
+- Malware scan
+- Quarantine alanı
+- Admin onayı
+
+3D modeller için GLB/GLTF, ses için MP3/AAC/WAV/M4A; görseller için JPEG/PNG/WebP/AVIF desteklenmesi planlanmıştır.
+
+### PWA ve Offline Güvenliği
+
+- Admin sayfaları cache'lenmez.
+- Authenticated API cevapları cache'lenmez.
+- Offline paketleri checksum ile doğrulanır.
+- Cache sürümlendirilir ve eski cache temizlenir.
+- Local storage/IndexedDB içine secret bırakılmaz.
+- Offline paketleri yalnızca yayınlanmış içeriklerden oluşturulur.
+
+### Gizlilik
+
+- Kullanıcı hesabı v1'de zorunlu değildir.
+- Anonim kullanım desteklenir.
+- Konum varsayılan olarak sunucuda saklanmaz.
+- Analytics event'lerinde PII tutulmaz.
+- Gereksiz tracking yapılmaması ve veri minimizasyonu hedeflenir.
+
+## Sponsorlu Mekan Sistemi
+
+Sponsorlu içerik yalnızca yemek ve mola önerilerinde kullanılmak üzere tasarlanmıştır.
+
+Temel prensipler:
+
+- Sponsorlu içerik açıkça etiketlenir.
+- Tarihî eserlerin sıralamasını veya içeriğini etkilemez.
+- Sponsorluk süresi dolduğunda boost uygulanmaz.
+- Mesafe/radius sınırı uygulanır.
+- Sponsor boost yalnızca server-side hesaplanır.
+- Sponsor sonuçlarının toplam listeyi domine etmesini önleyen limitler uygulanır.
+- Sponsor analytics event'leri PII içermez.
+- Sponsorluk değişiklikleri audit log'a yazılır.
+
+## Çok Şehirli Mimari
+
+Proje İznik ile başlar ancak URL ve veri modeli çok şehirli yapıya hazırlanmıştır.
+
+Örnek URL yapısı:
+
+```text
+/iznik
+/iznik/eser/ayasofya
+/iznik/rota/roma-donemi
+/iznik/kesfet
+/iznik/yemek
+/iznik/mola
+/iznik/koleksiyon
+/iznik/indir
+```
+
+Mimaride ayrıca:
+
+- canonical URL
+- hreflang / alternate
+- x-default
+- published içerik tabanlı sitemap
+- admin/api/admin robots kuralları
+- güvenli JSON-LD
+- güvenli meta alanları
+- internal-only redirect kuralları
+
+öngörülmüştür.
+
+## Native Uygulamaya Hazırlık
+
+v1 web/PWA olarak geliştirilirken cihaz özellikleri provider abstraction arkasına alınır. Böylece ileride web implementasyonlarının Capacitor/iOS/Android provider'larıyla değiştirilmesi hedeflenir.
+
+Soyutlanan temel provider'lar:
+
+- MapProvider
+- RoutingProvider
+- SearchProvider
+- GeolocationProvider
+- StorageProvider
+- AudioProvider
+- ShareProvider
+- NotificationProvider
+- AnalyticsProvider
+- PlatformAdapter
+
+## Yönetim Paneli
+
+Admin paneli içerik ve sistem yönetiminin merkezi olarak tasarlanmıştır.
+
+Başlıca modüller:
+
+- Dashboard
+- Şehirler
+- Eserler
+- 3D Modeller
+- Ses Kayıtları
+- Rotalar
+- Fotoğraf Noktaları
+- Mekanlar & Sponsorluklar
+- Etkinlikler
+- Restorasyon
+- QR Kodlar
+- Offline Paketler
+- Analitik
+- Kullanıcılar & Roller
+- Audit Log
+- Ayarlar
+- Güvenlik Ayarları
+
+Desteklenen roller arasında Super Admin, Content Admin, Editor, Translator, Sponsor Manager, Analyst ve Viewer bulunur.
+
+## Kullanılan Teknolojiler
+
+| Katman | Teknoloji / yaklaşım |
+|---|---|
+| Frontend | Next.js, React, TypeScript |
+| Web deneyimi | Progressive Web App (PWA) |
+| Harita | Mapbox |
+| Coğrafi veri | OpenStreetMap |
+| 3D | GLB / GLTF |
+| Veri erişimi | Prisma |
+| Veritabanı | İlişkisel veritabanı katmanı |
+| Test | Vitest ve güvenlik odaklı testler |
+| CI | GitHub Actions |
+| Gelecek native katmanı | Capacitor uyumlu provider abstraction |
+
+## Proje Yapısı
+
+```text
+.
+├── .github/            # CI workflow'ları
+├── .opencode/          # Agent ve skill tanımları
+├── docs/               # Mimari ve karar dokümanları
+├── prisma/             # Şema, migration ve seed
+├── public/             # PWA, ikonlar, service worker ve public asset'ler
+├── scripts/            # Build yardımcı script'leri
+├── src/
+│   ├── app/            # Next.js sayfaları ve API route'ları
+│   ├── components/     # UI bileşenleri
+│   └── lib/            # Güvenlik, auth, API, SEO, upload ve provider katmanları
+├── tasks/              # Geliştirme task şablonları
+├── AGENTS.md           # Kodlama ajanı çalışma kuralları
+├── spec.md             # Tek kaynak teknik ve güvenlik spesifikasyonu
+├── next.config.ts
+├── package.json
+├── prisma/schema.prisma
+└── README.md
+```
+
+## Yerel Geliştirme
+
+### Gereksinimler
+
+- Node.js
+- npm
+- Projenin kullandığı veritabanı
+- Gerekli ortam değişkenleri
+
+Secret ve gerçek kimlik bilgileri `.env` veya `.env.local` gibi dosyalarda tutulmalı; repository'ye gönderilmemelidir. Örnek değişkenler için `.env.example` kullanılabilir.
+
+### Kurulum
+
+```bash
+git clone https://github.com/huseyineroglu-16/-znik-tarihi-rehberi.git
+cd -znik-tarihi-rehberi
+npm install
+```
+
+Ardından `.env.example` dosyasını temel alarak yerel ortam değişkenlerini oluşturun.
+
+Veritabanı hazırlığı ve proje komutları için repository'deki `package.json`, Prisma şeması ve `spec.md` dosyasını esas alın.
+
+## Test ve Kalite
+
+Proje, özellikleri yalnızca çalışıyor olmasıyla değil; güvenlik kontrolleriyle birlikte değerlendiren bir kabul yaklaşımı benimser.
+
+Bir feature'ın tamamlanmış kabul edilmesi için hedeflenen kriterler arasında:
+
+- Input validation
+- Authorization
+- Audit logging
+- Güvenli error handling
+- Rate limiting
+- XSS ve injection testleri
+- Upload güvenliği
+- Public exposure kontrolü
+- Security review
+- High/Critical security finding bulunmaması
+
+yer alır.
+
+CI/CD tarafında lint, type check, testler, dependency audit, secret scanning ve benzeri güvenlik kontrollerinin çalıştırılması hedeflenmektedir.
+
+## v1 Kapsamı Dışında
+
+Aşağıdaki konular v1 kapsamına dahil değildir:
+
+- AR / Artırılmış Gerçeklik
+- Native uygulama yayını
+- Push bildirimleri
+- Arka planda kesintisiz konum takibi garantisi
+- Zorunlu kullanıcı hesabı
+- Sosyal ağ / yorum / puanlama sistemi
+- Bilet satışı
+- Canlı rehber
+- AR gözlük desteği
+
+## Projenin Gelecek Yol Haritası
+
+```text
+v1 PWA
+  │
+  ├── Daha kapsamlı İznik içerikleri
+  ├── 3D model ve ses kütüphanesinin genişletilmesi
+  ├── Offline paketlerinin geliştirilmesi
+  ├── Çok şehirli yapının genişletilmesi
+  ├── MapLibre geçişi için provider desteği
+  └── Capacitor tabanlı native dönüşüm
+```
+
+## Teknik Dokümantasyon
+
+Detaylı mimari, veri modeli, API kuralları, tehdit modeli, güvenlik gereksinimleri, SEO, PWA, native dönüşüm ve kabul kriterleri için:
+
+- [`spec.md`](./spec.md) — Tek kaynak teknik ve güvenlik spesifikasyonu
+- [`docs/architecture.md`](./docs/architecture.md) — Mimari dokümantasyon
+- [`docs/decisions.md`](./docs/decisions.md) — Mimari kararlar
+- [`.opencode/`](./.opencode/) — Agent ve skill yapılandırmaları
+
+## Güvenlik Bildirimi
+
+Bu proje güvenlik odaklı tasarlanmıştır; ancak hiçbir yazılım için mutlak "sıfır açık" garantisi verilmez. Production release öncesinde yüksek/kritik güvenlik bulgularının kapatılması, MFA, audit log, rate limit, security headers, upload pipeline ve API authorization kontrollerinin doğrulanması hedeflenir.
+
+Güvenlik açığı bildirmek için repository'nin GitHub güvenlik/iletişim kanallarını kullanın; hassas bilgileri public issue olarak paylaşmayın.
+
+## Lisans ve İçerik
+
+Projedeki yazılım kodu, 3D modeller, ses kayıtları, görseller ve tarihî içerikler farklı kaynak ve lisanslara tabi olabilir. İçeriklerin kullanım hakkı ve kaynak bilgileri admin/media metadata katmanında tutulacak şekilde tasarlanmıştır.
+
+## Katkı ve Geliştirme Yaklaşımı
+
+Proje güvenlik odaklı geliştirme prensibini benimser. Yeni özelliklerin yalnızca UI düzeyinde değil; validation, authorization, audit, rate limit, privacy ve güvenli hata yönetimi boyutlarıyla birlikte ele alınması amaçlanır.
+
+---
+
+**İznik 3D Rehber — İznik'in tarihî mirasını dijital, etkileşimli ve güvenli bir deneyime dönüştürme projesi.**
