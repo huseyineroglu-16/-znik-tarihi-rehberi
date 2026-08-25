@@ -1,0 +1,560 @@
+// ═══════════════════════════════════════════════════════════════════════════
+// İznik 3D Rehber — Prisma Şeması (blueprint §7 / spec §7)
+//
+// Karar: PostgreSQL + Prisma (ADR-0002). ORM zorunlu (spec §20.1 — raw string
+// concatenation YASAK). Migration'lar ayrı görevde kontrollü uygulanır (§18.3).
+// `Json` translation alanları = whitelist + sanitize edilmiş
+// `{ [lang in LanguageCode]: string }` (ADR-0005: tr/en).
+//
+// NOTLAR:
+//  - `category`, `periods`, `theme`, `difficulty` değerleri string + server-side
+//    whitelist olarak bırakıldı — spec enum listesi vermez; değer seti icat
+//    EDİLMEDİ, içerik ekibiyle netleştirilip whitelist'e bağlanacak.
+//  - CHECK kısıtları (sponsorship priority/radius bound'ları, tarih tutarlılığı)
+//    migration SQL'inde eklenir (Prisma natively desteklemez).
+//  - AuditLog ve RestorationUpdate APPEND-ONLY'dir; DB kullanıcısına bu tablolar
+//    için UPDATE/DELETE grant'i VERİLMEZ (grant seviyesinde, §7.12).
+// ═══════════════════════════════════════════════════════════════════════════
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---- Enum'lar (§5–§7 whitelister'ının DB karşılığı) ----
+
+enum ModerationStatus {
+  PENDING
+  QUARANTINED
+  APPROVED
+  REJECTED
+}
+
+enum MalwareScanStatus {
+  PENDING
+  SCANNING
+  CLEAN
+  INFECTED
+  ERROR
+}
+
+enum AdminRole {
+  SUPER_ADMIN
+  CONTENT_ADMIN
+  EDITOR
+  TRANSLATOR
+  SPONSOR_MANAGER
+  ANALYST
+  VIEWER
+}
+
+enum AudioType {
+  AUDIO_GUIDE // §7.7
+  STORY
+  CHILD
+  INTRO
+  SHORT_INFO
+}
+
+enum TransportMode {
+  WALKING // §7.10
+  CAR
+  BIKE
+}
+
+enum RestorationStatus {
+  NONE // §5.4 whitelist
+  IN_PROGRESS
+  PLANNED
+  COMPLETED
+}
+
+// §7.3 — slug unique, lowercase, URL-safe; supportedLangs whitelist
+model City {
+  id             String    @id @default(cuid())
+  slug           String    @unique
+  name           Json // Translations
+  country        String
+  centerLat      Float
+  centerLng      Float
+  defaultZoom    Int       @default(15)
+  boundingBox    Json // {west,south,east,north} validate
+  supportedLangs String[]
+  defaultLang    String    @default("tr")
+  coverImage     String? // CDN URL allowlist
+  themeColor     String?
+  published      Boolean   @default(false)
+  publishedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  sites       Site[]
+  models      MapModel3D[]
+  audios      Audio[]
+  places      Place[]
+  routes      RouteTemplate[]
+  photoPoints PhotoPoint[]
+  events      Event[]
+  adminAccess AdminUserCityAccess[]
+}
+
+// §7.4 — slug city içinde unique; soft delete (§5.4); translation'lar sanitize
+model Site {
+  id               String            @id @default(cuid())
+  cityId           String
+  city             City              @relation(fields: [cityId], references: [id])
+  slug             String
+  name             Json
+  alternativeNames String[]
+  category         String // server-side whitelist
+  periods          String[]
+  shortDescription Json?
+  longDescription  Json?
+  story            Json?
+  childDescription Json?
+  lat              Float // WGS84 validate
+  lng              Float
+  address          String?
+  visitDurationMin Int?
+  openingHours     Json?
+  ticket           Json?
+  accessibility    Json?
+  restorationStatus RestorationStatus @default(NONE)
+  priority         Int               @default(0)
+  featured         Boolean           @default(false)
+  published        Boolean           @default(false)
+  publishedAt      DateTime?
+  moderationStatus ModerationStatus  @default(PENDING)
+  metaTitle        String?
+  metaDescription  String? // sanitize (§7.4)
+  coverImage       String?
+  gallery          String[] // CDN allowlist
+  createdBy        String?
+  updatedBy        String?
+  deletedAt        DateTime? // soft delete (ADR-0009)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  models             SiteModel[]
+  audios             Audio[]
+  mapModels          MapModel3D[]
+  stops              RouteStop[]
+  restorationUpdates RestorationUpdate[]
+  events             Event[]
+
+  @@unique([cityId, slug])
+  @@index([cityId, published])
+}
+
+// §7.5 — GLB/GLTF; publish için malwareScanStatus=CLEAN zorunlu
+model SiteModel {
+  id               String           @id @default(cuid())
+  siteId           String
+  site             Site             @relation(fields: [siteId], references: [id])
+  cityId           String
+  period           String?
+  name             Json
+  description      Json?
+  glbUrl           String // CDN/storage allowlist
+  lowGlbUrl        String?
+  posterUrl        String // zorunlu (§5.4)
+  thumbnail        String?
+  fileSizeKB       Int
+  polygonCount     Int?
+  sourceName       String?
+  sourceUrl        String? // metadata; server-side fetch YASAK (§9.7)
+  licenseType      String?
+  published        Boolean          @default(false)
+  publishedAt      DateTime?
+  moderationStatus ModerationStatus @default(PENDING)
+  malwareScanStatus MalwareScanStatus @default(PENDING)
+  malwareScanAt    DateTime?
+  fileChecksum     String? // SHA-256
+  modelFileChecksum String? // SHA-256 — ana GLB dosyası
+  lowModelFileChecksum String? // SHA-256 — opsiyonel low-poly GLB
+  posterFileChecksum String? // SHA-256 — poster görseli
+  createdBy        String?
+  updatedBy        String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@index([siteId, published])
+}
+
+// §7.6 — şehir genelinde bağımsız 3D modeller
+model MapModel3D {
+  id               String           @id @default(cuid())
+  cityId           String
+  city             City             @relation(fields: [cityId], references: [id])
+  siteId           String?
+  site             Site?            @relation(fields: [siteId], references: [id])
+  name             Json
+  description      Json?
+  category         String
+  lat              Float
+  lng              Float
+  rotationX        Float            @default(0)
+  rotationY        Float            @default(0)
+  rotationZ        Float            @default(0)
+  scale            Float            @default(1)
+  altitudeOffset   Float            @default(0)
+  minZoom          Int              @default(12)
+  maxZoom          Int              @default(20)
+  glbUrl           String
+  lowGlbUrl        String?
+  posterUrl        String
+  thumbnail        String?
+  sourceName       String?
+  sourceUrl        String?
+  licenseType      String?
+  published        Boolean          @default(false)
+  publishedAt      DateTime?
+  moderationStatus ModerationStatus @default(PENDING)
+  malwareScanStatus MalwareScanStatus @default(PENDING)
+  malwareScanAt    DateTime?
+  fileChecksum     String?
+  modelFileChecksum String? // SHA-256 — ana GLB dosyası
+  lowModelFileChecksum String? // SHA-256 — opsiyonel low-poly GLB
+  posterFileChecksum String? // SHA-256 — poster görseli
+  createdBy        String?
+  updatedBy        String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@index([cityId, published])
+}
+
+// §7.7 — lang whitelist; type whitelist; transcript sanitize
+model Audio {
+  id               String           @id @default(cuid())
+  cityId           String?
+  city             City?            @relation(fields: [cityId], references: [id])
+  siteId           String?
+  site             Site?            @relation(fields: [siteId], references: [id])
+  lang             String // whitelist: tr|en
+  type             AudioType
+  title            Json
+  url              String // public CDN
+  durationSec      Int
+  transcript       Json?
+  sourceName       String?
+  sourceUrl        String?
+  licenseType      String?
+  isPrimary        Boolean          @default(false)
+  published        Boolean          @default(false)
+  publishedAt      DateTime?
+  moderationStatus ModerationStatus @default(PENDING)
+  malwareScanStatus MalwareScanStatus @default(PENDING)
+  malwareScanAt    DateTime?
+  fileChecksum     String?
+  createdBy        String?
+  updatedBy        String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@index([cityId, lang, published])
+  @@index([siteId])
+}
+
+// §7.8 — URL alanları yalnızca http/https; phone normalize; soft delete (§5.4)
+model Place {
+  id              String           @id @default(cuid())
+  cityId          String
+  city            City              @relation(fields: [cityId], references: [id])
+  slug            String
+  name            Json
+  category        String // §12.2 whitelist
+  tags            String[]
+  description     Json?
+  lat             Float
+  lng             Float
+  address         String?
+  phone           String?
+  website         String? // scheme whitelist (§9.5)
+  menuUrl         String?
+  instagram       String?
+  priceLevel      String?
+  openingHours    Json?
+  images          String[]
+  accessibility   Json?
+  familyFriendly  Boolean          @default(false)
+  outdoor         Boolean          @default(false)
+  indoor          Boolean          @default(false)
+  toilet          Boolean          @default(false)
+  parking         Boolean          @default(false)
+  published       Boolean          @default(false)
+  publishedAt     DateTime?
+  moderationStatus ModerationStatus @default(PENDING)
+  createdBy       String?
+  updatedBy       String?
+  deletedAt       DateTime? // soft delete (ADR-0009 — Site ile aynı pattern)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  sponsorships Sponsorship[]
+  stops        RouteStop[]
+
+  @@unique([cityId, slug])
+  @@index([cityId, published, category])
+}
+
+// §7.9 — boost server-side; priority/radius bounded (CHECK constraint migration'da)
+model Sponsorship {
+  id        String   @id @default(cuid())
+  placeId   String
+  place     Place    @relation(fields: [placeId], references: [id])
+  campaign  Json?
+  active    Boolean  @default(true)
+  startDate DateTime
+  endDate   DateTime
+  priority  Int      @default(0) // bounded: 0..10 (CHECK)
+  radiusMeters Int   @default(800) // bounded: >0, <=5000 (CHECK)
+  label     Json // boş olamaz (§7.9)
+  createdBy String?
+  updatedBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([placeId, active, startDate, endDate])
+}
+
+// §7.10
+model RouteTemplate {
+  id          String        @id @default(cuid())
+  cityId      String
+  city        City          @relation(fields: [cityId], references: [id])
+  slug        String
+  name        Json
+  description Json? // published rota için zorunlu (§5.4)
+  theme       String?
+  transport   TransportMode @default(WALKING)
+  durationMin Int?
+  difficulty  String?
+  accessible  Boolean       @default(false)
+  featured    Boolean       @default(false)
+  published   Boolean       @default(false)
+  publishedAt DateTime?
+  geometry    Json?
+  createdBy   String?
+  updatedBy   String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  stops RouteStop[]
+
+  @@unique([cityId, slug])
+}
+
+model RouteStop {
+  id           String        @id @default(cuid())
+  routeId      String
+  route        RouteTemplate @relation(fields: [routeId], references: [id])
+  siteId       String?
+  placeId      String?
+  photoPointId String?
+  order        Int
+  visitTimeMin Int?
+  note         Json?
+  site         Site?         @relation(fields: [siteId], references: [id])
+  place        Place?        @relation(fields: [placeId], references: [id])
+  photoPoint   PhotoPoint?   @relation(fields: [photoPointId], references: [id])
+
+  @@unique([routeId, order]) // tüm duraklar aynı cityId'de — app-level + CHECK
+}
+
+// §5.4 Fotoğraf Noktaları
+model PhotoPoint {
+  id           String    @id @default(cuid())
+  cityId       String
+  city         City      @relation(fields: [cityId], references: [id])
+  name         Json
+  description  Json?
+  lat          Float
+  lng          Float
+  exampleImage String // güvenli upload hattından
+  bestTime     String? // sanitize
+  bestAngle    String? // sanitize
+  published    Boolean   @default(false)
+  publishedAt  DateTime?
+  createdBy    String?
+  updatedBy    String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  stops RouteStop[]
+}
+
+// §5.4 Etkinlikler — URL yalnızca http/https
+model Event {
+  id          String    @id @default(cuid())
+  cityId      String
+  city        City      @relation(fields: [cityId], references: [id])
+  siteId      String?
+  site        Site?     @relation(fields: [siteId], references: [id])
+  name        Json
+  description Json?
+  startDate   DateTime
+  endDate     DateTime
+  url         String?
+  published   Boolean   @default(false)
+  publishedAt DateTime?
+  createdBy   String?
+  updatedBy   String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+// §5.4 Restorasyon — APPEND-ONLY (update/delete yok)
+model RestorationUpdate {
+  id            String            @id @default(cuid())
+  siteId        String
+  site          Site              @relation(fields: [siteId], references: [id])
+  status        RestorationStatus
+  note          Json?
+  beforeImage   String?
+  afterImage    String?
+  effectiveDate DateTime
+  createdBy     String?
+  createdAt     DateTime          @default(now())
+
+  @@index([siteId, effectiveDate])
+}
+
+model Badge {
+  id          String    @id @default(cuid())
+  code        String    @unique
+  name        Json
+  description Json?
+  criteria    Json
+  iconUrl     String?
+  published   Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  awards UserBadge[]
+}
+
+// §7.11 — anonymousId UUID; konum saklanmaz; PII yok
+model UserProgress {
+  id           String    @id @default(cuid())
+  anonymousId  String // UUID validate
+  cityId       String?
+  siteId       String?
+  visited      Boolean   @default(false)
+  visitedAt    DateTime?
+  source       String?
+  favorites    Json? // validate (§7.11)
+  settings     Json? // validate (§7.11)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([anonymousId])
+}
+
+model UserBadge {
+  id          String   @id @default(cuid())
+  anonymousId String
+  badgeId     String
+  badge       Badge    @relation(fields: [badgeId], references: [id])
+  earnedAt    DateTime @default(now())
+
+  @@unique([anonymousId, badgeId])
+}
+
+// §7.12 — mfaSecret ENCRYPTED AT REST (server-only); cityAccess server-side enforce
+// §6.2 — privileged role kayıtları mfaEnforced=true CHECK constraint'iyle
+//         (migration SQL) korunur; eski kayıtlar login'de role-based MFA ile
+//         fail-closed ele alınır.
+//       failedLoginCount/lockedUntil: auth-domain hesap kilitleme (lockout.ts);
+//         genel rate-limit primitifi (api-security) DEĞİLDİR.
+model AdminUser {
+  id                 String    @id @default(cuid())
+  email              String   @unique
+  name               String
+  passwordHash       String // Argon2id
+  role               AdminRole
+  isActive           Boolean  @default(true)
+  mfaEnabled         Boolean  @default(false)
+  mfaEnforced        Boolean  @default(false) // privileged rol → ilk login'de MFA kurulumu zorunlu
+  mfaSecretEncrypted String? // TOTP_SECRET_ENCRYPTION_KEY ile AES-256-GCM
+  lastTotpCodeHash   String? // son kabul edilen kodun hash'i (audit/debug korelasyonu)
+  lastTotpTimeStep   Int? // son kabul edilen RFC 6238 counter'ı; monotonic replay sınırı
+  lastTotpUsedAt     DateTime? // son kabul zamanı (operasyonel görünürlük)
+  failedLoginCount   Int      @default(0)
+  lockedUntil        DateTime?
+  passwordResetTokenHash String? @unique // token plaintext saklanmaz (SHA-256); tek kullanıcıya bağlı
+  passwordResetExpiresAt DateTime?
+  lastLoginAt        DateTime?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  cityAccess AdminUserCityAccess[]
+  sessions   AdminSession[]
+}
+
+model AdminUserCityAccess {
+  adminUserId String
+  adminUser   AdminUser @relation(fields: [adminUserId], references: [id])
+  cityId      String
+  city        City      @relation(fields: [cityId], references: [id])
+
+  @@id([adminUserId, cityId])
+}
+
+// TÜRETİLMİŞ (§6.2 server-side invalidation için zorunlu): DB-backed session
+model AdminSession {
+  id                String    @id @default(cuid())
+  adminUserId       String
+  adminUser         AdminUser @relation(fields: [adminUserId], references: [id])
+  tokenHash         String    @unique // token plaintext saklanmaz
+  idleExpiresAt     DateTime // 30 dk
+  absoluteExpiresAt DateTime // 8 saat
+  revokedAt         DateTime?
+  ipAddress         String?
+  userAgent         String?
+  createdAt         DateTime  @default(now())
+}
+
+// §12.11 / §16.4 — analytics event deposu (PII YASAK; anahtar adları
+// server-side reddedilir; retention §16.6'da tanımlanır).
+model AnalyticsEvent {
+  id           String   @id @default(cuid())
+  anonymousId  String // UUID (§7.11) — pseudonymous
+  eventName    String // server-side whitelist (§12.11 dahil)
+  cityId       String?
+  siteId       String?
+  placeId      String?
+  sponsorshipId String?
+  lang         String?
+  payload      Json? // şema validate; PII anahtar adları RED
+  createdAt    DateTime @default(now())
+
+  @@index([eventName, createdAt])
+  @@index([anonymousId, createdAt])
+  @@index([createdAt])
+}
+
+// §7.12 — APPEND-ONLY; DB kullanıcısına bu tablo için UPDATE/DELETE grant'i YOK
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String?
+  cityId     String?
+  beforeData Json? // özet; secret/PII YASAK
+  afterData  Json? // özet; secret/PII YASAK
+  ipAddress  String?
+  userAgent  String?
+  requestId  String?
+  result     String // success|failure
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([actorId, createdAt])
+  @@index([cityId])
+}

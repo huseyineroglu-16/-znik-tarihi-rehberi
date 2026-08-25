@@ -1,0 +1,472 @@
+'use client';
+
+// mapbox-gl CSP build (spec §9.4 `worker-src 'self'` uyumu): varsayılan build
+// Web Worker'ı Blob URL'den oluşturur ve CSP tarafından ENGELLENİR. CSP build
+// worker'ı `mapboxgl.workerUrl` ile same-origin dosyadan yükler.
+import mapboxgl from 'mapbox-gl/dist/mapbox-gl-csp';
+import 'mapbox-gl/dist/mapbox-gl.css';
+import type {
+  BBox,
+  LatLng,
+  MapClickDetail,
+  MapHandle,
+  MapInitOptions,
+  MapMarkerData,
+  MapModelPlacement,
+  MapProvider,
+  MapStyleId,
+  MarkerIconId,
+  Unsubscribe,
+} from '@/lib/providers/types';
+import { isAllowedCdnUrl } from '@/lib/seo/cdn-assets';
+import {
+  createProceduralCubeLayer,
+  isProceduralTestCubePlacement,
+  type ProceduralCubeLayerHandle,
+} from './procedural-cube-layer';
+
+/**
+ * Mapbox GL JS MapProvider adapter'ı (spec §11.1–11.2, §15.2).
+ *
+ * SAHİPLİK/KURAL: `mapbox-gl` import'u (varsayılan build VE
+ * `mapbox-gl/dist/mapbox-gl-csp` CSP build) PROJEDE YALNIZCA bu Mapbox
+ * provider sınırında olabilir (MapLibre geçişine taşınabilirlik — spec §3.2;
+ * statik tarama testi ile zorunlu kılınır). Domain/UI kodu yalnızca
+ * MapProvider kontratına bağımlıdır.
+ *
+ * Güvenlik (spec §11.1–11.2):
+ *  - Yalnızca PUBLIC token (NEXT_PUBLIC_MAPBOX_PUBLIC_TOKEN) kullanılır;
+ *    secret token client'a ASLA girmez. Token yoksa harita açılmaz (fail-
+ *    closed) → bileşen statik fallback gösterir.
+ *  - Marker'lar yalnızca çağıranın (published API verisinden) verdiği
+ *    MapMarkerData'dan oluşturulur; marker DOM'u textContent ile kurulur —
+ *    innerHTML YOK → marker metadata'sına script injection IMKÂNSIZ (§11.2).
+ *  - Uploaded GLB'ler Mapbox WebGL context'ine ASLA fetch/parse/render
+ *    edilmez. Yalnızca CDN allowlist doğrulamasından sonra güvenli rozet/click
+ *    girişi oluşturulur; gerçek model sandbox iframe'de açılır (§10.5/§11.2).
+ *    Mapbox'taki tek 3D layer dış kaynak kullanmayan procedural test küpüdür.
+ *  - Tile/style kaynakları Mapbox allowlist'inden (CSP connect-src
+ *    api.mapbox.com — middleware tek nokta).
+ *  - CSP build worker'ı: `workerUrl` SABİT same-origin path'tir
+ *    (`/mapbox-gl-csp-worker.js`, public/ altında sunulur) — dış girdiden
+ *    ASLA gelmez; `worker-src 'self'` (spec §9.4) altında izinlidir.
+ *    Blob worker'a izin vermek için CSP'de blob: EKLENMEZ (YASAK).
+ */
+
+/**
+ * Mapbox CSP build worker URL'si (modül seviyesinde, bir kez).
+ *
+ * GÜVENLİK NOTU: Değer sabit bir same-origin path'tir; kullanıcı/env girdisi
+ * içermez. `scripts/copy-mapbox-worker.js` (postinstall) dosyayı
+ * node_modules'dan public/'a kopyalar — sürüm drift'i olmaz.
+ */
+mapboxgl.workerUrl = '/mapbox-gl-csp-worker.js';
+
+const STYLE_URLS: Record<MapStyleId, string> = {
+  // Versiyonlu public stiller (spec §11.1 "harita stili güvenli kaynaktan").
+  // Mapbox depreciation: 'mapbox/standard-v11' API'den KALDIRILDI (404
+  // "Style not found" → 'error' event → MapView fallback). Güncel canonical
+  // stil 'mapbox/standard'dır (200 OK doğrulandı); MapLibre geçişi aynı
+  // MapStyleId kontratı arkasında kalır.
+  standard: 'mapbox://styles/mapbox/standard',
+  satellite: 'mapbox://styles/mapbox/satellite-streets-v12',
+  // Tarihi stil (custom) içerik fazında env üzerinden eklenecek; o zamana
+  // kadar güvenli fallback: standart stil (fail-safe, hata YOK).
+  historical: 'mapbox://styles/mapbox/standard',
+};
+
+interface MarkerEntry {
+  readonly marker: mapboxgl.Marker;
+  readonly element: HTMLElement;
+  readonly data: MapMarkerData;
+}
+
+interface ModelEntry {
+  readonly marker: mapboxgl.Marker;
+  readonly element: HTMLElement;
+  readonly placement: MapModelPlacement;
+  /** Yalnız doğrulanmış category === 'test' procedural küpünde vardır. */
+  readonly layer?: ProceduralCubeLayerHandle;
+}
+
+/** Pitch aralığı (derece) — mapbox/maplibre ortak üst sınırı 85. */
+const MIN_PITCH = 0;
+const MAX_PITCH = 85;
+
+/**
+ * Marker ikonları sabit ve provider içinde eşlenir. Dış girdiden URL, HTML
+ * veya CSS sınıfı üretilmez (spec §11.2).
+ */
+const MARKER_ICON_GLYPHS: Readonly<Record<MarkerIconId, string>> = {
+  site: '🏛️',
+  cafe: '☕',
+  restaurant: '🍽️',
+  photo_point: '📷',
+};
+
+const MARKER_KIND_CLASSES: Readonly<Record<MapMarkerData['kind'], string>> = {
+  site: 'site',
+  place: 'place',
+  photo_point: 'photo_point',
+};
+
+function resolveMarkerIcon(icon: MapMarkerData['icon']): MarkerIconId {
+  if (typeof icon === 'string' && Object.hasOwn(MARKER_ICON_GLYPHS, icon)) {
+    return icon as MarkerIconId;
+  }
+  return 'site';
+}
+
+function resolveMarkerKind(kind: MapMarkerData['kind']): string {
+  if (typeof kind === 'string' && Object.hasOwn(MARKER_KIND_CLASSES, kind)) {
+    return MARKER_KIND_CLASSES[kind as MapMarkerData['kind']];
+  }
+  return MARKER_KIND_CLASSES.site;
+}
+
+/** Kontrat dışı değerler haritayı bozmasın: sayı değilse/NaN ise 0, aksi halde clamp. */
+function clampPitch(value: number | undefined): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return MIN_PITCH;
+  return Math.min(MAX_PITCH, Math.max(MIN_PITCH, value));
+}
+
+/** Public API verisi için Mapbox'a girmeden önce placement savunma kontrolü. */
+function isValidModelPlacement(model: MapModelPlacement): boolean {
+  return (
+    /^[A-Za-z0-9:_-]{1,256}$/.test(model.id) &&
+    Number.isFinite(model.position.lat) &&
+    model.position.lat >= -90 &&
+    model.position.lat <= 90 &&
+    Number.isFinite(model.position.lng) &&
+    model.position.lng >= -180 &&
+    model.position.lng <= 180 &&
+    Number.isFinite(model.rotation.x) &&
+    Math.abs(model.rotation.x) <= 360 &&
+    Number.isFinite(model.rotation.y) &&
+    Math.abs(model.rotation.y) <= 360 &&
+    Number.isFinite(model.rotation.z) &&
+    Math.abs(model.rotation.z) <= 360 &&
+    Number.isFinite(model.scale) &&
+    model.scale > 0 &&
+    model.scale <= 10_000 &&
+    Number.isFinite(model.altitudeOffset) &&
+    Math.abs(model.altitudeOffset) <= 10_000 &&
+    Number.isInteger(model.minZoom) &&
+    model.minZoom >= 0 &&
+    model.minZoom <= 22 &&
+    Number.isInteger(model.maxZoom) &&
+    model.maxZoom >= 0 &&
+    model.maxZoom <= 22 &&
+    model.minZoom <= model.maxZoom
+  );
+}
+
+export function createMapboxMapProvider(): MapProvider {
+  return {
+    providerId: 'mapbox',
+
+    async createMap(
+      container: HTMLElement,
+      options: MapInitOptions,
+    ): Promise<MapHandle> {
+      const token = process.env.NEXT_PUBLIC_MAPBOX_PUBLIC_TOKEN;
+      if (!token) {
+        // Fail-closed: public token yoksa harita başlatılmaz.
+        throw new Error('mapbox: NEXT_PUBLIC_MAPBOX_PUBLIC_TOKEN is not set');
+      }
+      mapboxgl.accessToken = token;
+
+      const map = new mapboxgl.Map({
+        container,
+        style: STYLE_URLS[options.styleId] ?? STYLE_URLS.standard,
+        center: [options.center.lng, options.center.lat],
+        zoom: options.zoom,
+        // 3D eğim (Google Earth benzeri): kullanıcı sağ-tık sürükleme veya
+        // compass drag ile değiştirir (mapbox varsayılan etkileşimleri).
+        pitch: clampPitch(options.pitch),
+        maxPitch: MAX_PITCH,
+        ...(options.minZoom !== undefined ? { minZoom: options.minZoom } : {}),
+        ...(options.maxZoom !== undefined ? { maxZoom: options.maxZoom } : {}),
+        ...(options.maxBounds
+          ? {
+              maxBounds: toLngLatBounds(options.maxBounds),
+            }
+          : {}),
+        attributionControl: true,
+      });
+
+      // Zoom + pusula kontrolü (sağ alt). visualizePitch: pusula ibresi
+      // pitch'i gösterir ve sürükleyerek pitch değiştirilebilir.
+      map.addControl(
+        new mapboxgl.NavigationControl({ visualizePitch: true }),
+        'bottom-right',
+      );
+
+      // Tile/style hataları uygulamayı çökertmesin (konsola düşer).
+      map.on('error', (err) => {
+        console.error('[mapbox] map error', err?.error?.message ?? err);
+      });
+
+      const markers = new Map<string, MarkerEntry>();
+      const models = new Map<string, ModelEntry>();
+      const mapClickHandlers = new Set<(detail: MapClickDetail) => void>();
+      const markerClickHandlers = new Set<(marker: MapMarkerData) => void>();
+      const modelClickHandlers = new Set<(model: MapModelPlacement) => void>();
+      let destroyed = false;
+
+      function assertAlive(): void {
+        if (destroyed) throw new Error('mapbox: map handle destroyed');
+      }
+
+      // ─── Pitch göstergesi (sağ alt, NavigationControl üstü) ───
+      // Adapter-üretimi DOM: textContent ile kurulur (innerHTML YOK);
+      // görünüm globals.css `.map-pitch-indicator` (inline style YASAK).
+      const pitchIndicator = document.createElement('div');
+      pitchIndicator.className = 'map-pitch-indicator';
+      pitchIndicator.setAttribute('role', 'status');
+      pitchIndicator.setAttribute('aria-live', 'off');
+      container.appendChild(pitchIndicator);
+
+      function applyPitchState(): void {
+        const pitch = Math.round(map.getPitch());
+        pitchIndicator.textContent = `${pitch}°`;
+        // Pitch aktifken marker'lara hafif yükselme efekti (CSS class'ı).
+        container.classList.toggle('map-canvas--pitched', pitch > 10);
+      }
+      map.on('pitch', applyPitchState);
+      applyPitchState();
+
+      // Marker DOM'u: textContent + dataset — innerHTML ASLA kullanılmaz.
+      function buildMarkerElement(data: MapMarkerData): HTMLElement {
+        const element = document.createElement('div');
+        const iconId = resolveMarkerIcon(data.icon);
+        element.className = `map-marker map-marker--${resolveMarkerKind(data.kind)}`;
+        element.dataset.markerId = data.id;
+        element.dataset.markerKind = data.kind;
+        element.title = data.title;
+        element.setAttribute('role', 'button');
+        element.setAttribute('tabindex', '0');
+        const icon = document.createElement('span');
+        icon.className = `map-marker__icon map-marker__icon--${iconId}`;
+        icon.setAttribute('aria-hidden', 'true');
+        icon.textContent = MARKER_ICON_GLYPHS[iconId];
+        element.appendChild(icon);
+        // Metin ayrı child'a — CSS ::before rozetleri bozulmasın.
+        const label = document.createElement('span');
+        label.className = 'map-marker__label';
+        label.textContent = data.title; // XSS yüzeyi yok (§11.2)
+        element.appendChild(label);
+        element.addEventListener('click', (event) => {
+          event.stopPropagation();
+          for (const handler of markerClickHandlers) handler(data);
+        });
+        element.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            for (const handler of markerClickHandlers) handler(data);
+          }
+        });
+        return element;
+      }
+
+      function buildModelElement(placement: MapModelPlacement): HTMLElement {
+        const element = document.createElement('div');
+        element.className = 'map-marker map-marker--model';
+        element.dataset.modelId = placement.id;
+        element.setAttribute('role', 'button');
+        element.setAttribute('tabindex', '0');
+        element.title = '3D';
+        const label = document.createElement('span');
+        label.className = 'map-marker__label';
+        label.textContent = placement.title ?? '3D';
+        element.appendChild(label);
+        // Rozet tıklaması → bileşen katmanı viewer açar (§11.2; tıklama
+        // yalnızca önceden verilmiş placement nesnesini geri iletir).
+        element.addEventListener('click', (event) => {
+          event.stopPropagation();
+          for (const handler of modelClickHandlers) handler(placement);
+        });
+        element.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            for (const handler of modelClickHandlers) handler(placement);
+          }
+        });
+        return element;
+      }
+
+      function applyModelZoomVisibility(): void {
+        const zoom = map.getZoom();
+        for (const entry of models.values()) {
+          const visible =
+            zoom >= entry.placement.minZoom && zoom <= entry.placement.maxZoom;
+          // CSP uyumu: görünürlük class/data attribute ile CSS'te yönetilir;
+          // adapter inline style yazmaz.
+          entry.element.dataset.modelVisibility = visible ? 'visible' : 'hidden';
+          if (typeof map.setLayoutProperty === 'function') {
+            if (entry.layer) {
+              map.setLayoutProperty(
+                entry.layer.layer.id,
+                'visibility',
+                visible ? 'visible' : 'none',
+              );
+            }
+          }
+        }
+      }
+      map.on('zoom', applyModelZoomVisibility);
+
+      map.on('click', (event) => {
+        const detail: MapClickDetail = {
+          position: { lat: event.lngLat.lat, lng: event.lngLat.lng },
+        };
+        for (const handler of mapClickHandlers) handler(detail);
+      });
+
+      await new Promise<void>((resolve, reject) => {
+        map.once('load', () => resolve());
+        map.once('error', (err) => reject(new Error(err?.error?.message ?? 'mapbox load failed')));
+        // Ağ tamamen kapalıysa sonsuz bekleme olmasın.
+        setTimeout(() => resolve(), 15_000);
+      });
+      assertAlive();
+
+      function removeModelLayer(layer: ProceduralCubeLayerHandle | undefined): void {
+        if (!layer) return;
+        try {
+          if (typeof map.getLayer === 'function' && map.getLayer(layer.layer.id)) {
+            map.removeLayer(layer.layer.id);
+          }
+        } finally {
+          layer.dispose();
+        }
+      }
+
+      return {
+        flyTo(center: LatLng, zoom: number): void {
+          assertAlive();
+          map.flyTo({ center: [center.lng, center.lat], zoom });
+        },
+
+        fitBounds(bbox: BBox, paddingPx = 40): void {
+          assertAlive();
+          map.fitBounds(toLngLatBounds(bbox), { padding: paddingPx });
+        },
+
+        addMarker(markerData: MapMarkerData): void {
+          assertAlive();
+          const existing = markers.get(markerData.id);
+          if (existing) {
+            existing.marker.remove();
+            markers.delete(markerData.id);
+          }
+          const element = buildMarkerElement(markerData);
+          const marker = new mapboxgl.Marker({ element })
+            .setLngLat([markerData.position.lng, markerData.position.lat])
+            .addTo(map);
+          markers.set(markerData.id, { marker, element, data: markerData });
+        },
+
+        removeMarker(markerId: string): void {
+          const entry = markers.get(markerId);
+          if (!entry) return;
+          entry.marker.remove();
+          markers.delete(markerId);
+        },
+
+        async addModel(model: MapModelPlacement): Promise<void> {
+          assertAlive();
+          if (!isValidModelPlacement(model)) {
+            throw new Error('mapbox: invalid model placement');
+          }
+          // §10.5/§11.2: URL allowlist yalnız sandbox viewer kaynağını
+          // sınırlar. Bu adapter uploaded GLB'yi hiçbir koşulda fetch/parse
+          // etmez; URL güvenilir olsa bile Mapbox context'ine girmez.
+          if (!isAllowedCdnUrl(model.glbUrl)) {
+            throw new Error('mapbox: model glbUrl is outside CDN allowlist');
+          }
+          if (model.lowGlbUrl && !isAllowedCdnUrl(model.lowGlbUrl)) {
+            throw new Error('mapbox: model lowGlbUrl is outside CDN allowlist');
+          }
+          const existing = models.get(model.id);
+          if (existing) {
+            existing.marker.remove();
+            removeModelLayer(existing.layer);
+            models.delete(model.id);
+          }
+          let layer: ProceduralCubeLayerHandle | undefined;
+          if (isProceduralTestCubePlacement({ ...model })) {
+            // Yalnız sabit geometri + validated WGS84 placement; model.glbUrl
+            // bu layer'a hiç geçirilmez.
+            layer = createProceduralCubeLayer({
+              id: `model-3d-${model.id}`,
+              position: model.position,
+              rotation: model.rotation,
+              scale: model.scale,
+              altitudeOffset: model.altitudeOffset,
+              category: model.category,
+            });
+            try {
+              map.addLayer(layer.layer);
+            } catch (error) {
+              layer.dispose();
+              throw error;
+            }
+          }
+          const element = buildModelElement(model);
+          const marker = new mapboxgl.Marker({ element })
+            .setLngLat([model.position.lng, model.position.lat])
+            .addTo(map);
+          models.set(model.id, { marker, element, placement: model, ...(layer ? { layer } : {}) });
+          applyModelZoomVisibility();
+        },
+
+        removeModel(modelId: string): void {
+          const entry = models.get(modelId);
+          if (!entry) return;
+          entry.marker.remove();
+          removeModelLayer(entry.layer);
+          models.delete(modelId);
+        },
+
+        onMapClick(handler: (detail: MapClickDetail) => void): Unsubscribe {
+          mapClickHandlers.add(handler);
+          return () => mapClickHandlers.delete(handler);
+        },
+
+        onMarkerClick(handler: (marker: MapMarkerData) => void): Unsubscribe {
+          markerClickHandlers.add(handler);
+          return () => markerClickHandlers.delete(handler);
+        },
+
+        onModelClick(handler: (model: MapModelPlacement) => void): Unsubscribe {
+          modelClickHandlers.add(handler);
+          return () => modelClickHandlers.delete(handler);
+        },
+
+        destroy(): void {
+          if (destroyed) return;
+          destroyed = true;
+          markers.clear();
+          for (const entry of models.values()) {
+            entry.marker.remove();
+            removeModelLayer(entry.layer);
+          }
+          models.clear();
+          mapClickHandlers.clear();
+          markerClickHandlers.clear();
+          modelClickHandlers.clear();
+          pitchIndicator.remove();
+          map.remove();
+        },
+      };
+    },
+  };
+}
+
+function toLngLatBounds(bbox: BBox): mapboxgl.LngLatBounds {
+  return new mapboxgl.LngLatBounds(
+    [bbox.west, bbox.south],
+    [bbox.east, bbox.north],
+  );
+}

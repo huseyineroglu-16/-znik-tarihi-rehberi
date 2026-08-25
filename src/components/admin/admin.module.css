@@ -1,0 +1,517 @@
+/*
+ * Admin panel stilleri — CSS Module (CSP style-src 'self' uyumlu).
+ * Görev kısıtı: nonce'lu strict CSP → inline <style>/style="" YASAK;
+ * Next.js CSS Module'ü dış stil dosyası olarak sunulur (izinli yaklaşım).
+ */
+
+.shell {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  min-height: 100vh;
+}
+
+.sidebar {
+  border-right: 1px solid #d8dce0;
+  padding: 16px;
+  background: #f7f8f9;
+}
+
+.brand {
+  font-weight: 700;
+  font-size: 1.05rem;
+  margin: 0 0 4px;
+}
+
+.brandSub {
+  color: #5f6b76;
+  font-size: 0.8rem;
+  margin: 0 0 16px;
+}
+
+.userBox {
+  border-top: 1px solid #d8dce0;
+  margin-top: 16px;
+  padding-top: 12px;
+  font-size: 0.85rem;
+}
+
+.userName {
+  font-weight: 600;
+  margin: 0;
+}
+
+.userRole {
+  color: #5f6b76;
+  margin: 2px 0 12px;
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.nav a {
+  display: block;
+  padding: 7px 10px;
+  border-radius: 6px;
+  color: #1c2733;
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+
+.nav a:hover {
+  background: #e9edf1;
+}
+
+.content {
+  padding: 24px;
+  max-width: 1100px;
+}
+
+.pageTitle {
+  font-size: 1.4rem;
+  margin: 0 0 4px;
+}
+
+.pageDesc {
+  color: #5f6b76;
+  margin: 0 0 20px;
+  font-size: 0.9rem;
+}
+
+.cardGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.card {
+  border: 1px solid #d8dce0;
+  border-radius: 8px;
+  padding: 14px;
+  background: #fff;
+}
+
+.cardLabel {
+  color: #5f6b76;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: 0 0 6px;
+}
+
+.cardValue {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.cardHint {
+  color: #8a95a0;
+  font-size: 0.78rem;
+  margin: 4px 0 0;
+}
+
+.sectionTitle {
+  font-size: 1.05rem;
+  margin: 28px 0 10px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  background: #fff;
+}
+
+.table th,
+.table td {
+  border: 1px solid #e2e6ea;
+  padding: 8px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.table th {
+  background: #f2f4f6;
+  font-weight: 600;
+}
+
+.badge {
+  display: inline-block;
+  border-radius: 10px;
+  padding: 2px 9px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+
+.badgeOk {
+  background: #e6f4ea;
+  color: #1a6b34;
+  border-color: #b7dfc3;
+}
+
+.badgeWarn {
+  background: #fdf3e0;
+  color: #8a5a00;
+  border-color: #f0d9a8;
+}
+
+.badgeErr {
+  background: #fdeaea;
+  color: #a30f0f;
+  border-color: #f2c4c4;
+}
+
+.badgeMuted {
+  background: #eef1f4;
+  color: #4c5a67;
+  border-color: #d8dce0;
+}
+
+.form {
+  border: 1px solid #d8dce0;
+  border-radius: 8px;
+  padding: 16px;
+  background: #fff;
+  margin-bottom: 20px;
+  max-width: 720px;
+}
+
+.formTitle {
+  font-size: 1rem;
+  margin: 0 0 12px;
+}
+
+.fieldRow {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.fieldRow label {
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.fieldRow input,
+.fieldRow select,
+.fieldRow textarea {
+  padding: 7px 9px;
+  border: 1px solid #c4ccd4;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  font-family: inherit;
+  background: #fff;
+}
+
+.fieldRow input:disabled,
+.fieldRow select:disabled,
+.fieldRow textarea:disabled {
+  background: #eef1f4;
+  color: #6a7683;
+}
+
+.fieldGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 14px;
+}
+
+.hint {
+  color: #5f6b76;
+  font-size: 0.78rem;
+  margin: 0;
+}
+
+.warning {
+  color: #8a5a00;
+  font-size: 0.8rem;
+  margin: 2px 0 0;
+}
+
+.errorText {
+  color: #a30f0f;
+  font-size: 0.85rem;
+}
+
+.successText {
+  color: #1a6b34;
+  font-size: 0.85rem;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.btn {
+  padding: 7px 14px;
+  border-radius: 6px;
+  border: 1px solid #c4ccd4;
+  background: #fff;
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+
+.btn:hover:not(:disabled) {
+  background: #f2f4f6;
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btnPrimary {
+  background: #1c2733;
+  border-color: #1c2733;
+  color: #fff;
+}
+
+.btnPrimary:hover:not(:disabled) {
+  background: #2c3b4a;
+}
+
+.btnDanger {
+  color: #a30f0f;
+  border-color: #e2b3b3;
+}
+
+.tabs {
+  display: inline-flex;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.tab {
+  padding: 4px 12px;
+  border: 1px solid #c4ccd4;
+  border-radius: 14px;
+  background: #fff;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.tabActive {
+  background: #1c2733;
+  color: #fff;
+  border-color: #1c2733;
+}
+
+.notice {
+  border: 1px solid #d8dce0;
+  border-left: 4px solid #5f6b76;
+  border-radius: 6px;
+  background: #f7f8f9;
+  padding: 10px 14px;
+  font-size: 0.85rem;
+  margin-bottom: 16px;
+}
+
+.noticeInfo {
+  border-left-color: #2c6bed;
+}
+
+.noticeWarn {
+  border-left-color: #b7791f;
+}
+
+.cityChips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+}
+
+.cityChip {
+  border: 1px solid #c4ccd4;
+  border-radius: 14px;
+  padding: 3px 11px;
+  font-size: 0.8rem;
+  background: #fff;
+}
+
+.filterBar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  margin-bottom: 14px;
+}
+
+.filterBar .fieldRow {
+  margin-bottom: 0;
+  min-width: 160px;
+}
+
+.pager {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 12px;
+  font-size: 0.85rem;
+}
+
+.muted {
+  color: #5f6b76;
+}
+
+/*
+ * Login ekranı (spec §9.2–§9.5; görev kısıtı: inline style YASAK,
+ * nonce'lu strict CSP) — ekran ortasında kart, maksimum 420px.
+ * Bu sınıflar YALNIZCA /admin/login tarafından kullanılır.
+ */
+
+.loginShell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 24px 16px;
+  background: #f2f4f6;
+  box-sizing: border-box;
+}
+
+.loginCard {
+  width: 100%;
+  max-width: 420px;
+  border: 1px solid #d8dce0;
+  border-radius: 10px;
+  background: #fff;
+  padding: 28px 24px;
+  box-shadow: 0 8px 24px rgba(28, 39, 51, 0.08);
+  box-sizing: border-box;
+}
+
+.loginTitle {
+  margin: 0 0 4px;
+  font-size: 1.25rem;
+  text-align: center;
+}
+
+.loginSubtitle {
+  margin: 0 0 20px;
+  color: #5f6b76;
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.loginForm {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.loginField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.loginLabel {
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.loginInput {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid #c4ccd4;
+  border-radius: 6px;
+  background: #fff;
+  color: #1c2733;
+  font-size: 0.95rem;
+  font-family: inherit;
+  box-sizing: border-box;
+}
+
+.loginInput:focus-visible {
+  outline: 2px solid #2c6bed;
+  outline-offset: 1px;
+  border-color: #2c6bed;
+}
+
+.loginInput:disabled {
+  background: #eef1f4;
+  color: #6a7683;
+}
+
+.loginButton {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid #1c2733;
+  border-radius: 6px;
+  background: #1c2733;
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.loginButton:hover:not(:disabled) {
+  background: #2c3b4a;
+}
+
+.loginButton:focus-visible {
+  outline: 2px solid #2c6bed;
+  outline-offset: 2px;
+}
+
+.loginButton:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.loginSetup {
+  margin: 0;
+  color: #5f6b76;
+  font-size: 0.82rem;
+}
+
+.codeBlock {
+  display: block;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid #e2e6ea;
+  border-radius: 6px;
+  background: #f7f8f9;
+  font-size: 0.75rem;
+  word-break: break-all;
+}
+
+.errorAlert {
+  margin: 0;
+  padding: 9px 12px;
+  border: 1px solid #f2c4c4;
+  border-left: 4px solid #b00020;
+  border-radius: 6px;
+  background: #fdeaea;
+  color: #a30f0f;
+  font-size: 0.85rem;
+}
+
+.readOnlyBadge {
+  display: inline-block;
+  margin: 0 0 12px;
+  border: 1px solid #f0d9a8;
+  border-radius: 10px;
+  background: #fdf3e0;
+  color: #8a5a00;
+  padding: 2px 9px;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
