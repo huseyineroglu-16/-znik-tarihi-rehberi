@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { listPublishedSites } from '@/lib/api/public-queries';
+import { getCityMapData } from '@/lib/map/city-map-data';
 import { resolveTranslation } from '@/lib/i18n/translations';
+import { resolveRoutingProviderKind } from '@/lib/routing/provider-kind';
 import { buildPageMetadata } from '@/lib/seo/page-metadata';
 import { resolveCityPageContext } from '@/lib/pages/city-context';
 import { AppBar } from '@/components/AppBar';
@@ -12,16 +14,23 @@ import {
 } from '@/components/route-builder/RouteBuilderClient';
 
 /**
- * /{city}/rota/olustur — rota oluşturma iskeleti (spec §9.2, §13.1).
+ * /{city}/rota/olustur — rota oluşturma (spec §9.2, §13.1).
  *
  * Statik segment; [slug] dinamik segmentinden önceliklidir. Bu önceliğe
  * GÜVENİLMEZ — rota/[slug] sayfasında da `olustur` slug'ı reddedilir
  * (savunma derinliği, blueprint §3).
  *
  * Server tarafı: yalnız published eserleri (koordinatlar dahil — public
- * içerik) görünen veri olarak client'a verir. Seçim durumu client-side;
+ * içerik) görünen veri olarak client'a verir; getCityMapData ile şehir
+ * markerları (ev sahibi parite) geçirilir. Seçim durumu client-side;
  * optimize isteği /api/routes/optimize'e gider ve server-side validasyon
  * otoritedir (client koordinatları güven kaynağı değildir).
+ *
+ * Düzen: city-home deseniyle aynı full-viewport harita + sheet görünümü
+ * (AppBar/CityNav kalır — mobilde kompakt). Tek haritalı akış
+ * (seçim → önizleme → canlı navigasyon) RouteBuilderClient'tedir
+ * (map-3d-pwa); `approximate` kanonik provider-kind yardımcısından
+ * türetilir (ROUTING_PROVIDER=local → yaklaşık rota; ADR-0010).
  */
 export async function generateMetadata({
   params,
@@ -58,7 +67,11 @@ export default async function RouteCreatePage({
   if (!ctx) notFound();
   const { city: cityRecord, lang, defaultLang } = ctx;
 
-  const sites = await listPublishedSites(cityRecord.id);
+  const [sites, mapData] = await Promise.all([
+    listPublishedSites(cityRecord.id),
+    // Şehir markerları (published-only) — seçim/önizleme haritası paritesi
+    getCityMapData(cityRecord.slug, lang),
+  ]);
   const builderSites: RouteBuilderSite[] = sites.map((site) => ({
     slug: site.slug,
     name: resolveTranslation(site.name, lang) || site.slug,
@@ -70,16 +83,22 @@ export default async function RouteCreatePage({
   }));
 
   return (
-    <main className="app-shell">
+    <main className="route-create-page">
       <AppBar
         citySlug={cityRecord.slug}
         lang={lang}
         defaultLang={defaultLang}
         title={lang === 'en' ? 'Create a route' : 'Rota oluştur'}
       />
-      <div className="app-shell__body">
-        <RouteBuilderClient sites={builderSites} lang={lang} />
-      </div>
+      <RouteBuilderClient
+        sites={builderSites}
+        lang={lang}
+        citySlug={cityRecord.slug}
+        center={{ lat: cityRecord.centerLat, lng: cityRecord.centerLng }}
+        zoom={cityRecord.defaultZoom}
+        approximate={resolveRoutingProviderKind() === 'local'}
+        cityMarkers={mapData.markers}
+      />
       <CityNav
         citySlug={cityRecord.slug}
         lang={lang}

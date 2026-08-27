@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  * allowlist, token fail-closed, CSP worker URL) doğrulanır.
  */
 
-const { mapInstance, markerInstances, MapboxMarker, mapboxglMock, modelLayerHandles, createProceduralCubeLayerMock } = vi.hoisted(() => {
+const { mapInstance, markerInstances, MapboxMarker, mapboxglMock, modelLayerHandles, createProceduralCubeLayerMock, mapSources } = vi.hoisted(() => {
   const markerInstances: Array<{
     element: HTMLElement;
     lngLat: { lng: number; lat: number };
@@ -15,6 +15,7 @@ const { mapInstance, markerInstances, MapboxMarker, mapboxglMock, modelLayerHand
   }> = [];
   const modelLayers = new Map<string, unknown>();
   const modelLayerHandles: Array<{ dispose: ReturnType<typeof vi.fn> }> = [];
+  const mapSources = new Map<string, unknown>();
 
   const mapInstance = {
     _zoom: 14,
@@ -38,6 +39,13 @@ const { mapInstance, markerInstances, MapboxMarker, mapboxglMock, modelLayerHand
     getLayer: vi.fn((id: string) => modelLayers.get(id)),
     removeLayer: vi.fn((id: string) => {
       modelLayers.delete(id);
+    }),
+    addSource: vi.fn((id: string, source: unknown) => {
+      mapSources.set(id, source);
+    }),
+    getSource: vi.fn((id: string) => mapSources.get(id)),
+    removeSource: vi.fn((id: string) => {
+      mapSources.delete(id);
     }),
     setLayoutProperty: vi.fn(),
     remove: vi.fn(),
@@ -100,6 +108,7 @@ const { mapInstance, markerInstances, MapboxMarker, mapboxglMock, modelLayerHand
     mapboxglMock,
     modelLayerHandles,
     createProceduralCubeLayerMock,
+    mapSources,
   };
 });
 
@@ -230,6 +239,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   markerInstances.length = 0;
   modelLayerHandles.length = 0;
+  mapSources.clear();
   mapInstance._zoom = 14;
   mapInstance._pitch = 0;
   (CONTAINER as unknown as FakeElement).children.length = 0;
@@ -531,5 +541,290 @@ describe('mapbox adapter (spec §11.1–11.2)', () => {
 
     unsubscribe();
     handle.destroy();
+  });
+
+  // ─── Rota çizgisi (addRouteLine/removeRouteLine) — spec §11.2 ───
+
+  const ROUTE_POINTS = [
+    { lat: 40.4295, lng: 29.7199 },
+    { lat: 40.4305, lng: 29.7209 },
+    { lat: 40.4315, lng: 29.7219 },
+  ];
+
+  it('POZİTİF: addRouteLine geojson source + line layer ekler ([lng,lat] sırası)', async () => {
+    const provider = createMapboxMapProvider();
+    const handle = await provider.createMap(CONTAINER, INIT);
+
+    handle.addRouteLine({ id: 'r1', points: ROUTE_POINTS });
+
+    expect(mapInstance.getSource('route-src:r1')).toBeDefined();
+    const layer = mapInstance.getLayer('route-line:r1') as {
+      type: string;
+      source: string;
+      paint: Record<string, unknown>;
+    };
+    expect(layer.type).toBe('line');
+    expect(layer.source).toBe('route-src:r1');
+    const source = mapSources.get('route-src:r1') as {
+      type: string;
+      data: { geometry: { type: string; coordinates: number[][] } };
+    };
+    expect(source.type).toBe('geojson');
+    expect(source.data.geometry.type).toBe('LineString');
+    // Kontrat LatLng → GeoJSON [lng, lat] dönüşümü adapter'da.
+    expect(source.data.geometry.coordinates).toEqual([
+      [29.7199, 40.4295],
+      [29.7209, 40.4305],
+      [29.7219, 40.4315],
+    ]);
+    // Default rol 'active': belirgin sabit paint (dış girdiden stil yok).
+    expect(layer.paint['line-color']).toBe('#0e8f96');
+    expect(layer.paint['line-width']).toBe(4);
+    expect(layer.paint['line-opacity']).toBe(0.9);
+    handle.destroy();
+  });
+
+  it('POZİTİF: role=traveled soluk sabit stile eşlenir', async () => {
+    const provider = createMapboxMapProvider();
+    const handle = await provider.createMap(CONTAINER, INIT);
+
+    handle.addRouteLine({ id: 'r-traveled', points: ROUTE_POINTS, role: 'traveled' });
+    const layer = mapInstance.getLayer('route-line:r-traveled') as {
+      paint: Record<string, unknown>;
+    };
+    expect(layer.paint['line-color']).toBe('#11404f');
+    expect(layer.paint['line-width']).toBe(3);
+    expect(layer.paint['line-opacity']).toBe(0.35);
+    handle.destroy();
+  });
+
+  it('POZİTİF: aynı id ile addRouteLine idempotent — eski source/layer önce kaldırılır', async () => {
+    const provider = createMapboxMapProvider();
+    const handle = await provider.createMap(CONTAINER, INIT);
+
+    handle.addRouteLine({ id: 'r1', points: ROUTE_POINTS, role: 'active' });
+    handle.addRouteLine({ id: 'r1', points: ROUTE_POINTS, role: 'traveled' });
+
+    expect(mapInstance.removeLayer).toHaveBeenCalledWith('route-line:r1');
+    expect(mapInstance.removeSource).toHaveBeenCalledWith('route-src:r1');
+    // Tekil layer; güncel paint traveled stili.
+    const layer = mapInstance.getLayer('route-line:r1') as {
+      paint: Record<string, unknown>;
+    };
+    expect(layer.paint['line-opacity']).toBe(0.35);
+    handle.destroy();
+  });
+
+  it('NEGATİF: geçersiz id (pattern dışı) → throw (fail-closed)', async () => {
+    const provider = createMapboxMapProvider();
+    const handle = await provider.createMap(CONTAINER, INIT);
+
+    for (const badId of ['', 'a'.repeat(65), 'bad id!', 'route:x<script>']) {
+      expect(() => handle.addRouteLine({ id: badId, points: ROUTE_POINTS })).toThrow(
+        'invalid route line',
+      );
+    }
+    expect(mapInstance.addSource).not.toHaveBeenCalled();
+    expect(mapInstance.addLayer).not.toHaveBeenCalled();
+    handle.destroy();
+  });
+
+  it('NEGATİF: <2 nokta ve sonfu olmayan koordinat → throw', async () => {
+    const provider = createMapboxMapProvider();
+    const handle = await provider.createMap(CONTAINER, INIT);
+
+    expect(() =>
+      handle.addRouteLine({ id: 'r1', points: [{ lat: 1, lng: 2 }] }),
+    ).toThrow('invalid route line');
+    expect(() =>
+      handle.addRouteLine({ id: 'r1', points: ROUTE_POINTS.slice(0, 2).concat([{ lat: Number.NaN, lng: 2 }]) }),
+    ).toThrow('invalid route line');
+    expect(() =>
+      handle.addRouteLine({
+        id: 'r1',
+        points: ROUTE_POINTS.slice(0, 2).concat([{ lat: 1, lng: Number.POSITIVE_INFINITY }]),
+      }),
+    ).toThrow('invalid route line');
+    expect(mapInstance.addSource).not.toHaveBeenCalled();
+    handle.destroy();
+  });
+
+  it('removeRouteLine source+layer kaldırır; olmayan id sessiz no-op', async () => {
+    const provider = createMapboxMapProvider();
+    const handle = await provider.createMap(CONTAINER, INIT);
+
+    handle.addRouteLine({ id: 'r1', points: ROUTE_POINTS });
+    handle.removeRouteLine('r1');
+    expect(mapInstance.getLayer('route-line:r1')).toBeUndefined();
+    expect(mapInstance.getSource('route-src:r1')).toBeUndefined();
+
+    // Var olmayan / pattern dışı id → sessiz no-op (throw yok).
+    expect(() => handle.removeRouteLine('nope')).not.toThrow();
+    expect(() => handle.removeRouteLine('bad id!')).not.toThrow();
+    handle.destroy();
+  });
+
+  // ─── Kullanıcı konumu (setUserLocation) ───
+
+  it('POZİTİF: setUserLocation marker kurar (textContent deseni, innerHTML YOK); setLngLat ile günceller', async () => {
+    const provider = createMapboxMapProvider();
+    const handle = await provider.createMap(CONTAINER, INIT);
+
+    handle.setUserLocation({ lat: 40.4295, lng: 29.7199 });
+    const created = markerInstances.find(
+      (m) => m.element.className.includes('map-user-location'),
+    );
+    expect(created).toBeDefined();
+    // Adapter Mapbox API'sine [lng, lat] dizisi geçirir.
+    expect(created!.lngLat).toEqual([29.7199, 40.4295]);
+    expect(created!.element.getAttribute('role')).toBe('status');
+
+    // İkinci çağrı: yeni marker KURULMAZ, mevcut setLngLat ile taşınır.
+    const countBefore = markerInstances.length;
+    handle.setUserLocation({ lat: 40.4305, lng: 29.7211 }, { accuracyMeters: 25 });
+    expect(markerInstances.length).toBe(countBefore);
+    expect(created!.lngLat).toEqual([29.7211, 40.4305]);
+    expect(
+      created!.element.classList.contains('map-user-location--accuracy'),
+    ).toBe(true);
+
+    handle.destroy();
+  });
+
+  it('POZİTİF: setUserLocation(null) mevcut konum markerını temizler', async () => {
+    const provider = createMapboxMapProvider();
+    const handle = await provider.createMap(CONTAINER, INIT);
+
+    handle.setUserLocation({ lat: 40.4295, lng: 29.7199 });
+    const created = markerInstances.find((m) =>
+      m.element.className.includes('map-user-location'),
+    );
+    expect(created).toBeDefined();
+
+    handle.setUserLocation(null);
+    expect(created!.removed).toBe(true);
+    handle.destroy();
+  });
+
+  // ─── Yön göstergesi (headingDeg → kuantalanmış sabit CSS sınıfı) ───
+
+  it('POZİTİF: headingDeg 8 yöne kuantalanır — sabit sınıf (inline style YOK)', async () => {
+    const provider = createMapboxMapProvider();
+    const handle = await provider.createMap(CONTAINER, INIT);
+
+    handle.setUserLocation({ lat: 40.4295, lng: 29.7199 }, { headingDeg: 20 });
+    const marker = markerInstances.find((m) =>
+      m.element.className.includes('map-user-location'),
+    )!;
+    const heading = marker.element.querySelector<HTMLElement>(
+      '.map-user-location__heading',
+    );
+    expect(heading).not.toBeNull();
+    // 20° → d0 (K); textContent deseni — innerHTML YOK
+    expect(heading!.className).toBe(
+      'map-user-location__heading map-user-location__heading--d0',
+    );
+
+    // 100° → d2 (D); 320° → d7 (KB); marker yeniden kurulmaz
+    const countBefore = markerInstances.length;
+    handle.setUserLocation({ lat: 40.4296, lng: 29.72 }, { headingDeg: 100 });
+    expect(heading!.className).toContain('--d2');
+    handle.setUserLocation({ lat: 40.4297, lng: 29.7201 }, { headingDeg: 320 });
+    expect(heading!.className).toContain('--d7');
+    expect(markerInstances.length).toBe(countBefore);
+    handle.destroy();
+  });
+
+  it('NEGATİF: geçersiz/eksik heading → ok KALDIRILIR (uydurma yön iletilmez)', async () => {
+    const provider = createMapboxMapProvider();
+    const handle = await provider.createMap(CONTAINER, INIT);
+
+    handle.setUserLocation({ lat: 40.4295, lng: 29.7199 }, { headingDeg: 45 });
+    const marker = markerInstances.find((m) =>
+      m.element.className.includes('map-user-location'),
+    )!;
+    expect(
+      marker.element.querySelector('.map-user-location__heading'),
+    ).not.toBeNull();
+
+    // Geçersiz değerler (NaN/aralık dışı) → ok yok
+    for (const invalid of [Number.NaN, -5, 360, Number.POSITIVE_INFINITY]) {
+      handle.setUserLocation({ lat: 40.4295, lng: 29.7199 }, { headingDeg: invalid });
+      expect(
+        marker.element.querySelector('.map-user-location__heading'),
+      ).toBeNull();
+    }
+
+    // Yeniden geçerli heading → ok geri gelir
+    handle.setUserLocation({ lat: 40.4295, lng: 29.7199 }, { headingDeg: 90 });
+    expect(
+      marker.element.querySelector('.map-user-location__heading'),
+    ).not.toBeNull();
+    handle.destroy();
+  });
+
+  it('NEGATİF: sonfu olmayan konum → throw (fail-closed)', async () => {
+    const provider = createMapboxMapProvider();
+    const handle = await provider.createMap(CONTAINER, INIT);
+
+    expect(() =>
+      handle.setUserLocation({ lat: Number.NaN, lng: 29.7199 }),
+    ).toThrow('invalid user location');
+    handle.destroy();
+  });
+
+  it('NEGATİF: WGS84 aralık dışı lat/lng (±90/±180) → throw (fail-closed, addRouteLine ile tutarlı)', async () => {
+    const provider = createMapboxMapProvider();
+    const handle = await provider.createMap(CONTAINER, INIT);
+
+    // Sınır değerleri GEÇERLİ (dahil): ±90/±180 kabul edilir.
+    expect(() =>
+      handle.setUserLocation({ lat: -90, lng: -180 }),
+    ).not.toThrow();
+    expect(() =>
+      handle.setUserLocation({ lat: 90, lng: 180 }),
+    ).not.toThrow();
+
+    // Aralık dışı lat → throw
+    for (const badLat of [90.0001, -90.0001, 100, -100, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      expect(() =>
+        handle.setUserLocation({ lat: badLat, lng: 29.7199 }),
+      ).toThrow('invalid user location');
+    }
+    // Aralık dışı lng → throw
+    for (const badLng of [180.0001, -180.0001, 200, -200, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      expect(() =>
+        handle.setUserLocation({ lat: 40.4295, lng: badLng }),
+      ).toThrow('invalid user location');
+    }
+
+    // Fail-closed: reddedilen çağrılar marker KURMAZ (sınır değerlerinden
+    // kurulmuş tek marker kalır; yeni marker/setLngLat çağrısı olmaz).
+    const userMarkers = markerInstances.filter((m) =>
+      m.element.className.includes('map-user-location'),
+    );
+    expect(userMarkers).toHaveLength(1); // yalnız geçerli ±90/±180 sınır çağrısı
+    expect(userMarkers[0]!.lngLat).toEqual([180, 90]); // son geçerli konum
+    handle.destroy();
+  });
+
+  it('destroy: rota katmanları + kullanıcı konumu markerı temizlenir', async () => {
+    const provider = createMapboxMapProvider();
+    const handle = await provider.createMap(CONTAINER, INIT);
+
+    handle.addRouteLine({ id: 'r1', points: ROUTE_POINTS });
+    handle.addRouteLine({ id: 'r2', points: ROUTE_POINTS, role: 'traveled' });
+    handle.setUserLocation({ lat: 40.4295, lng: 29.7199 });
+    const userMarker = markerInstances.find((m) =>
+      m.element.className.includes('map-user-location'),
+    );
+
+    handle.destroy();
+    expect(mapInstance.getLayer('route-line:r1')).toBeUndefined();
+    expect(mapInstance.getSource('route-src:r1')).toBeUndefined();
+    expect(mapInstance.getLayer('route-line:r2')).toBeUndefined();
+    expect(mapInstance.getSource('route-src:r2')).toBeUndefined();
+    expect(userMarker!.removed).toBe(true);
+    expect(mapInstance.remove).toHaveBeenCalled();
   });
 });

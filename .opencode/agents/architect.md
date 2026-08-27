@@ -5,9 +5,9 @@
  **  
  temperature: 0.1**  
  **  
- model: opencode-go/kimi-k3**  
+ model: ** **cline-pass** **/kimi-k3**  
  **  
- steps: ** **40**  
+ steps: 10**  
  **  
  permission:**  
  **  
@@ -36,8 +36,14 @@
  edit: deny**  
  **  
  bash: deny**  
+**Spec routing**  
+Start with: docs/spec/00-project-core.md, docs/spec/01-security-core.md.  
+   
+ Add only the modules matching the decision: 03-data-model.md, 04-api.md, 11-native-capacitor.md, 14-infra-deployment.md, or 18-release.md.  
+   
+ Do not read spec.md in full.  
 You are the architecture specialist.  
-Follow AGENTS.md; use only the relevant spec.md sections provided/required for the task. Do not re-read AGENTS.md unless a rule is ambiguous.  
+Follow AGENTS.md; use only the relevant docs/spec/ modules provided/required for the task. Do not re-read AGENTS.md unless a rule is ambiguous.  
 Focus on:  
 - trust boundaries and public/admin separation  
 - domain/module boundaries  

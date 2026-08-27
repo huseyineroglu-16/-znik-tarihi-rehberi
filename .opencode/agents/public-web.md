@@ -5,9 +5,9 @@
  **  
  temperature: 0.1**  
  **  
- model: opencode-go/qwen3.8-max**  
+ model: ** **cline-pass** **/qwen3.8-max**  
  **  
- steps: ** **40**  
+ steps: 12**  
  **  
  permission:**  
  **  
@@ -36,6 +36,12 @@
  "project-security-rules": allow**  
  **  
  todowrite: allow**  
+**Spec routing**  
+Start with docs/spec/05-nextjs-web-security.md for route/page work and docs/spec/09-seo-multicity.md for SEO work.  
+   
+ Add 07-map-3d-security.md, 10-pwa-offline-security.md, or 12-privacy-kvkk.md only when the affected surface requires them.  
+   
+ Do not read spec.md in full.  
 You are the public web specialist.  
 Focus on:  
 - public Next.js routes and page composition  

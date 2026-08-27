@@ -2,7 +2,7 @@
 
 ## 1. Source of truth
 
-`spec.md` is the single binding technical and security specification.
+`spec.md` is the single binding technical and security specification. `docs/spec/*.md` are verbatim working shards extracted from it for context efficiency.
 
 - MUST / ZORUNLU => mandatory.
 - MUST NOT / YASAK => prohibited.
@@ -10,8 +10,11 @@
 - Never invent a project requirement silently.
 - If the spec is ambiguous or contradictory, stop and report the ambiguity before implementation.
 - A feature is not done until applicable security and acceptance criteria pass.
+- Do not treat a module as an independent source of requirements; it mirrors the master spec.
+- When `spec.md` changes, regenerate the affected `docs/spec/` modules before relying on them.
 
-Relevant spec references must be included in every non-trivial task.
+Use `docs/spec/INDEX.md` and `docs/project/context-routing.md` to select the smallest relevant module set.
+Relevant spec module references must be included in every non-trivial task.
 
 ## 2. Architecture principles
 
@@ -31,7 +34,7 @@ Relevant spec references must be included in every non-trivial task.
 
 For meaningful work:
 
-1. Orchestrator defines a measurable task and relevant spec sections.
+1. Orchestrator defines a measurable task and relevant spec modules.
 2. Architect is used for non-trivial architecture, contracts, data boundaries or cross-cutting changes.
 3. Implementer or a domain specialist implements the smallest coherent change.
 4. Security reviewer performs an independent review when security boundaries are crossed; security-sensitive work always requires review.
@@ -147,11 +150,13 @@ A task is done only when applicable items are satisfied:
 
 ## 8. Context and token discipline
 
-- Read only the relevant `spec.md` sections for the current task; do not load the full specification by default.
+- Start with the task brief, then load only the smallest relevant `docs/spec/` modules. Do NOT read the full `spec.md` by default.
+- Use `docs/spec/INDEX.md` and `docs/project/context-routing.md` for routing; start with 1–3 modules and expand only when a discovered dependency requires it.
+- `00-project-core.md` is the normal global context; add `01-security-core.md` for security/trust-boundary work and `17-testing-acceptance.md` for test/acceptance work.
 - Discover candidate files with targeted `glob`/`grep` before reading them.
 - For files over 300 lines, locate the relevant symbol/section first and read only the necessary range; read the full file only when global structure is required for correctness.
 - Reuse the orchestrator task brief, affected-file list and prior decisions; do not re-read unchanged context unless verification requires it.
-- Pass compact, structured task briefs between agents. Include only: goal, scope/out-of-scope, relevant spec sections, affected files/modules, ownership constraints, required skills, acceptance criteria, tests, and edit permission.
+- Pass compact, structured task briefs between agents. Include only: goal, scope/out-of-scope, relevant spec modules, affected files/modules, ownership constraints, required skills, acceptance criteria, tests, and edit permission.
 - Skill usage is task-scoped: use only skills explicitly listed in the task brief. Do not load additional skills unless the discovered dependency is necessary to complete or verify the task.
 - Prefer git diffs and focused file excerpts during implementation/review; avoid repeating unchanged context.
 - Stop exploratory reads once relevant ownership, interfaces and affected files are known.

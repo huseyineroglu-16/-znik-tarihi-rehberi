@@ -10,7 +10,7 @@ TBD
 TBD
 
 ## Spec references
-- `spec.md` §...
+- `docs/spec/<module>.md` (master §...)
 
 ## Affected modules/files
 - TBD
@@ -51,6 +51,11 @@ TBD
 - [ ] QA PASS
 - [ ] no unresolved high/critical findings
 
+
+## Context budget
+- [ ] Only the minimum relevant spec modules are listed
+- [ ] Unrelated spec modules are explicitly out of scope
+- [ ] Existing agent/task context is reused rather than repeated
 
 ## Canonical infrastructure
 - [ ] Existing canonical shared primitives searched

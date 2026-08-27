@@ -16,6 +16,8 @@ import type {
   MapProvider,
   MapStyleId,
   MarkerIconId,
+  RouteLineData,
+  RouteLineRole,
   Unsubscribe,
 } from '@/lib/providers/types';
 import { isAllowedCdnUrl } from '@/lib/seo/cdn-assets';
@@ -130,6 +132,60 @@ function clampPitch(value: number | undefined): number {
   return Math.min(MAX_PITCH, Math.max(MIN_PITCH, value));
 }
 
+/**
+ * Rota çizgisi source/layer id üretimi. Girdi id'si önce
+ * ROUTE_LINE_ID_PATTERN ile doğrulanır (fail-closed) — layer/source id
+ * injection yüzeyi kapalıdır (spec §11.2; kontrat notu).
+ */
+const ROUTE_LINE_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+
+function routeSourceId(id: string): string {
+  return `route-src:${id}`;
+}
+
+function routeLayerId(id: string): string {
+  return `route-line:${id}`;
+}
+
+/**
+ * Rota çizgisi sabit paint paleti (provider-agnostic RouteLineRole → Mapbox
+ * paint). Mapbox layer paint property'leri inline style DEĞİLDİR; style engine
+ * tarafından uygulanır ve CSP'yi (§9.4) ihlal etmez. Rol/renk verisi dış
+ * girdiden sızdırılmaz — yalnızca kapalı union eşlenir.
+ */
+const ROUTE_LINE_PAINT: Readonly<
+  Record<RouteLineRole, { color: string; width: number; opacity: number }>
+> = {
+  active: { color: '#0e8f96', width: 4, opacity: 0.9 },
+  traveled: { color: '#11404f', width: 3, opacity: 0.35 },
+};
+
+/** RouteLineData savunma kontrolü: id pattern, ≥2 nokta, sonlu WGS84 koordinat. */
+function isValidRouteLine(line: RouteLineData): boolean {
+  if (typeof line.id !== 'string' || !ROUTE_LINE_ID_PATTERN.test(line.id)) {
+    return false;
+  }
+  if (!Array.isArray(line.points) || line.points.length < 2) {
+    return false;
+  }
+  for (const point of line.points) {
+    if (
+      !point ||
+      typeof point.lat !== 'number' ||
+      !Number.isFinite(point.lat) ||
+      point.lat < -90 ||
+      point.lat > 90 ||
+      typeof point.lng !== 'number' ||
+      !Number.isFinite(point.lng) ||
+      point.lng < -180 ||
+      point.lng > 180
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /** Public API verisi için Mapbox'a girmeden önce placement savunma kontrolü. */
 function isValidModelPlacement(model: MapModelPlacement): boolean {
   return (
@@ -209,6 +265,10 @@ export function createMapboxMapProvider(): MapProvider {
 
       const markers = new Map<string, MarkerEntry>();
       const models = new Map<string, ModelEntry>();
+      const routeIds = new Set<string>();
+      let userLocationMarker: mapboxgl.Marker | null = null;
+      let userLocationElement: HTMLElement | null = null;
+      let userLocationHeadingElement: HTMLElement | null = null;
       const mapClickHandlers = new Set<(detail: MapClickDetail) => void>();
       const markerClickHandlers = new Set<(marker: MapMarkerData) => void>();
       const modelClickHandlers = new Set<(model: MapModelPlacement) => void>();
@@ -342,6 +402,31 @@ export function createMapboxMapProvider(): MapProvider {
         }
       }
 
+      function removeRouteFromMap(id: string): void {
+        const layerId = routeLayerId(id);
+        const sourceId = routeSourceId(id);
+        try {
+          if (typeof map.getLayer === 'function' && map.getLayer(layerId)) {
+            map.removeLayer(layerId);
+          }
+        } finally {
+          if (typeof map.getSource === 'function' && map.getSource(sourceId)) {
+            map.removeSource(sourceId);
+          }
+          routeIds.delete(id);
+        }
+      }
+
+      function removeUserLocationMarker(): void {
+        if (userLocationMarker) {
+          userLocationMarker.remove();
+          userLocationMarker = null;
+          userLocationElement = null;
+          // Ok çocuğu marker DOM'uyla birlikte yok olur; referans sıfırlanır.
+          userLocationHeadingElement = null;
+        }
+      }
+
       return {
         flyTo(center: LatLng, zoom: number): void {
           assertAlive();
@@ -444,6 +529,138 @@ export function createMapboxMapProvider(): MapProvider {
           return () => modelClickHandlers.delete(handler);
         },
 
+        addRouteLine(line: RouteLineData): void {
+          assertAlive();
+          if (!isValidRouteLine(line)) {
+            // Fail-closed (spec §11.2): geçersiz id/nokta → layer/source id
+            // üretimine hiç girilmez.
+            throw new Error('mapbox: invalid route line');
+          }
+          // Idempotent: aynı id varsa önce kaldır.
+          if (routeIds.has(line.id)) {
+            removeRouteFromMap(line.id);
+          }
+          const role: RouteLineRole = line.role === 'traveled' ? 'traveled' : 'active';
+          const paint = ROUTE_LINE_PAINT[role];
+          map.addSource(routeSourceId(line.id), {
+            type: 'geojson',
+            // GeoJSON koordinat sırası [lng, lat] — kontrat LatLng'ten
+            // dönüşüm adapter sorumluluğunda.
+            data: {
+              type: 'Feature',
+              properties: {},
+              geometry: {
+                type: 'LineString',
+                coordinates: line.points.map((p) => [p.lng, p.lat]),
+              },
+            },
+          });
+          map.addLayer({
+            id: routeLayerId(line.id),
+            type: 'line',
+            source: routeSourceId(line.id),
+            layout: {
+              'line-cap': 'round',
+              'line-join': 'round',
+            },
+            paint: {
+              'line-color': paint.color,
+              'line-width': paint.width,
+              'line-opacity': paint.opacity,
+            },
+          });
+          routeIds.add(line.id);
+        },
+
+        removeRouteLine(id: string): void {
+          assertAlive();
+          // Geçersiz pattern'li id addRouteLine'dan asla eklenemez → no-op.
+          if (typeof id !== 'string' || !ROUTE_LINE_ID_PATTERN.test(id)) return;
+          if (!routeIds.has(id)) return;
+          removeRouteFromMap(id);
+        },
+
+        setUserLocation(
+          position: LatLng | null,
+          options?: {
+            readonly accuracyMeters?: number;
+            readonly headingDeg?: number;
+          },
+        ): void {
+          assertAlive();
+          if (position === null) {
+            removeUserLocationMarker();
+            return;
+          }
+          // Fail-closed (spec §11.2): Number.isFinite YETMEZ — WGS84
+          // aralık doğrulaması (±90/±180) addRouteLine/isValidRouteLine ile
+          // aynı desende zorunludur; aralık dışı koordinat throw eder.
+          if (
+            !position ||
+            typeof position.lat !== 'number' ||
+            !Number.isFinite(position.lat) ||
+            position.lat < -90 ||
+            position.lat > 90 ||
+            typeof position.lng !== 'number' ||
+            !Number.isFinite(position.lng) ||
+            position.lng < -180 ||
+            position.lng > 180
+          ) {
+            throw new Error('mapbox: invalid user location');
+          }
+          const accuracy =
+            typeof options?.accuracyMeters === 'number' &&
+            Number.isFinite(options.accuracyMeters) &&
+            options.accuracyMeters > 0;
+          if (!userLocationMarker || !userLocationElement) {
+            // Marker DOM'u mevcut desenle: textContent/attribute — innerHTML YOK.
+            const element = document.createElement('div');
+            element.className = 'map-user-location';
+            element.setAttribute('role', 'status');
+            element.setAttribute('aria-label', 'Konumunuz');
+            userLocationMarker = new mapboxgl.Marker({ element })
+              .setLngLat([position.lng, position.lat])
+              .addTo(map);
+            userLocationElement = element;
+          } else {
+            // Performans: saniyede ~1 güncelleme — marker yeniden kurulmaz,
+            // setLngLat ile taşınır.
+            userLocationMarker.setLngLat([position.lng, position.lat]);
+          }
+          // Doğruluk halkası class ile (inline style YOK — CSP §9.4).
+          userLocationElement.classList.toggle(
+            'map-user-location--accuracy',
+            accuracy,
+          );
+          // Yön göstergesi: heading 0-360 → 8 yönlü SABİT CSS sınıfı
+          // (d0..d7; kuantalanmış rotate — inline style YASAK). Geçersiz/
+          // yok değer → ok çocuğu kaldırılır (uydurma veri İLETİLMEZ).
+          const headingDeg =
+            typeof options?.headingDeg === 'number' &&
+            Number.isFinite(options.headingDeg) &&
+            options.headingDeg >= 0 &&
+            options.headingDeg < 360
+              ? options.headingDeg
+              : null;
+          if (headingDeg === null) {
+            if (userLocationHeadingElement) {
+              userLocationHeadingElement.remove();
+              userLocationHeadingElement = null;
+            }
+          } else {
+            if (!userLocationHeadingElement) {
+              const heading = document.createElement('div');
+              heading.className = 'map-user-location__heading';
+              heading.setAttribute('aria-hidden', 'true');
+              heading.textContent = '▲';
+              userLocationElement.appendChild(heading);
+              userLocationHeadingElement = heading;
+            }
+            const dirIndex = Math.round(headingDeg / 45) % 8;
+            userLocationHeadingElement.className = `map-user-location__heading map-user-location__heading--d${dirIndex}`;
+          }
+        },
+
         destroy(): void {
           if (destroyed) return;
           destroyed = true;
@@ -453,6 +670,10 @@ export function createMapboxMapProvider(): MapProvider {
             removeModelLayer(entry.layer);
           }
           models.clear();
+          for (const id of [...routeIds]) {
+            removeRouteFromMap(id);
+          }
+          removeUserLocationMarker();
           mapClickHandlers.clear();
           markerClickHandlers.clear();
           modelClickHandlers.clear();

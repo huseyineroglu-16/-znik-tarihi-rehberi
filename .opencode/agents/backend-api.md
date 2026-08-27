@@ -5,9 +5,9 @@
  **  
  temperature: 0.1**  
  **  
- model: opencode-go/glm-5.3**  
+ model: ** **cline-pass** **/glm-5.3**  
  **  
- steps: ** **40**  
+ steps: 14**  
  **  
  permission:**  
  **  
@@ -48,6 +48,12 @@
  "canonical-infrastructure-ownership": allow**  
  **  
  todowrite: allow**  
+**Spec routing**  
+Start with the task-listed module; typical API work uses docs/spec/04-api.md.  
+   
+ Add 02-admin-auth-rbac.md, 03-data-model.md, 05-nextjs-web-security.md, 06-upload-media-security.md, 08-sponsor-ranking.md, or 12-privacy-kvkk.md only when the affected endpoint requires them.  
+   
+ Do not read spec.md in full.  
 You are the backend/API specialist.  
 Focus on:  
 - Public API published filtering  

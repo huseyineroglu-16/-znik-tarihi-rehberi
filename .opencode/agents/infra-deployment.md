@@ -5,9 +5,9 @@
  **  
  temperature: 0.05**  
  **  
- model: opencode-go/kimi-k3**  
+ model: ** **cline-pass** **/kimi-k3**  
  **  
- steps: ** **40**  
+ steps: 12**  
  **  
  permission:**  
  **  
@@ -42,8 +42,14 @@
  "canonical-infrastructure-ownership": allow**  
  **  
  todowrite: allow**  
+**Spec routing**  
+Start with docs/spec/14-infra-deployment.md.  
+   
+ Add 13-logging-monitoring-incident.md, 15-supply-chain.md, or 18-release.md only when the task crosses those boundaries.  
+   
+ Do not read spec.md in full.  
 You are the infrastructure/deployment security specialist.  
-Follow AGENTS.md; use only the relevant spec.md sections from the task brief before editing.  
+Follow AGENTS.md; use only the relevant docs/spec/ modules from the task brief before editing.  
 Primary scope:  
 - secrets and environment configuration  
 - Docker/container/runtime hardening  

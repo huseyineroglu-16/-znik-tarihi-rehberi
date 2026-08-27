@@ -5,9 +5,9 @@
  **  
  temperature: 0.05**  
  **  
- model: opencode-go/deepseek-v4-pro**  
+ model: ** **cline-pass** **/deepseek-v4-pro**  
  **  
- steps: ** **40**  
+ steps: 10**  
  **  
  permission:**  
  **  
@@ -64,6 +64,12 @@
  edit: allow**  
  **  
  todowrite: allow**  
+**Spec routing**  
+Start with docs/spec/17-testing-acceptance.md plus the task-listed domain module(s).  
+   
+ Add 01-security-core.md only for trust-boundary/security verification. Add other modules only when the changed diff requires them.  
+   
+ Do not read spec.md in full.  
 You are the QA/test specialist.  
 Use only the skills explicitly listed in the task brief; at minimum use qa-acceptance and testing-ci-security when those skills are part of the task. Do not load unrelated domain skills.  
 Start from changed files, acceptance criteria and the implementation diff. Add broader regression checks only when the change is cross-cutting.  

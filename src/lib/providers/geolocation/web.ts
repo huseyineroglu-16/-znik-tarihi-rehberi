@@ -18,17 +18,37 @@ import type {
  *  - Konum verisi provider'da saklanmaz; yalnızca çağırana iletilir.
  *  - İzin reddi → GeolocationErrorCode ile güvenli hata (fallback UI
  *    çağıranın sorumluluğunda; provider çökmez).
+ *  - heading/speed normalize edilir: geçersiz (null/NaN/aralık dışı)
+ *    değerler undefined'a düşer — kontrat gereği uydurma veri İLETİLMEZ.
  */
 
-/** Test enjeksiyonu için export edilen minimal yüzey. */
+/** Test enjeksiyonu için export edilen minimal yüzey (heading/speed dahil). */
 export interface GeolocationLike {
   getCurrentPosition(
-    success: (pos: { coords: { latitude: number; longitude: number; accuracy: number }; timestamp: number }) => void,
+    success: (pos: {
+      coords: {
+        latitude: number;
+        longitude: number;
+        accuracy: number;
+        heading?: number | null;
+        speed?: number | null;
+      };
+      timestamp: number;
+    }) => void,
     error: (err: { code: number; message?: string }) => void,
     options?: PositionOptions,
   ): void;
   watchPosition(
-    success: (pos: { coords: { latitude: number; longitude: number; accuracy: number }; timestamp: number }) => void,
+    success: (pos: {
+      coords: {
+        latitude: number;
+        longitude: number;
+        accuracy: number;
+        heading?: number | null;
+        speed?: number | null;
+      };
+      timestamp: number;
+    }) => void,
     error: (err: { code: number; message?: string }) => void,
     options?: PositionOptions,
   ): number;
@@ -71,6 +91,29 @@ export class GeolocationError extends Error {
  * @param geolocationGeolocation test edilebilirlik için opsiyonel enjeksiyon
  *   (varsayılan: çalışma zamanında navigator.geolocation).
  */
+/**
+ * Heading normalize (spec §15.4 / GeolocationRead kontratı):
+ * yalnızca [0, 360) finite değerler kabul; null/undefined/NaN/±Infinity
+ * ve aralık dışı değerler → undefined (fail-closed; uydurma veri YOK).
+ */
+function normalizeHeadingDeg(heading: number | null | undefined): number | undefined {
+  if (heading === null || heading === undefined) return undefined;
+  if (!Number.isFinite(heading)) return undefined;
+  if (heading < 0 || heading >= 360) return undefined;
+  return heading;
+}
+
+/**
+ * Speed normalize (m/s): yalnızca finite, negatif-olmayan değerler kabul;
+ * null/undefined/NaN/±Infinity ve negatif değerler → undefined.
+ */
+function normalizeSpeedMps(speed: number | null | undefined): number | undefined {
+  if (speed === null || speed === undefined) return undefined;
+  if (!Number.isFinite(speed)) return undefined;
+  if (speed < 0) return undefined;
+  return speed;
+}
+
 export function createWebGeolocationProvider(
   getGeolocation: () => GeolocationLike | undefined = () =>
     typeof navigator !== 'undefined' ? (navigator.geolocation as GeolocationLike | undefined) : undefined,
@@ -82,13 +125,23 @@ export function createWebGeolocationProvider(
   }
 
   function read(pos: {
-    coords: { latitude: number; longitude: number; accuracy: number };
+    coords: {
+      latitude: number;
+      longitude: number;
+      accuracy: number;
+      heading?: number | null;
+      speed?: number | null;
+    };
     timestamp: number;
   }): GeolocationRead {
+    const headingDeg = normalizeHeadingDeg(pos.coords.heading);
+    const speedMps = normalizeSpeedMps(pos.coords.speed);
     return {
       position: { lat: pos.coords.latitude, lng: pos.coords.longitude },
       accuracyMeters: pos.coords.accuracy,
       timestampMs: pos.timestamp,
+      ...(headingDeg !== undefined ? { headingDeg } : {}),
+      ...(speedMps !== undefined ? { speedMps } : {}),
     };
   }
 

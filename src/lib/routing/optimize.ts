@@ -14,14 +14,18 @@ import type {
  * Tarayıcı/Node API'si YOK — aynı kod hem server API hem client provider
  * tarafından yeniden kullanılır (AGENTS.md §4 tek kanonik implementasyon).
  *
- * Gerekçe (yerel nearest-neighbor + 2-opt, harici API DEĞİL):
- *  - Harici routing API bağımlılığı/anahtarı/maliyeti yok (v1 kapsamı).
- *  - Kullanıcı koordinatları üçüncü tarafa İLETİLMEZ (spec §16.2 konum
- *    gizliliği — nearby/optimize anlık istekleri sunucuda kalır).
+ * Gerekçe (yerel nearest-neighbor + 2-opt çekirdeği):
+ *  - Durak SIRASI her sağlayıcıda bu kanonik çekirdekle belirlenir:
+ *    hem yerel RoutingProvider hem Mapbox Directions adapter'ı
+ *    (src/lib/providers/routing/mapbox-directions.ts) yalnızca sırayı
+ *    buradan alır (AGENTS.md §4 tek kanonik implementasyon).
+ *  - Yerel sağlayıcı (ROUTING_PROVIDER=local) harici API çağrısı yapmaz —
+ *    koordinatlar üçüncü tarafa İLETİLMEZ (spec §16.2); mesafe/süre
+ *    Haversine düz çizgi yaklaşımıdır (approximate: true).
+ *  - Mapbox Directions seçiliyken koordinatlar anlık olarak Mapbox'a
+ *    iletilir — bilinçli, ADR-0010 ile belgelenmiş sapma (kimlik yok,
+ *    saklanmaz, yalnızca rota amacı); ayrıntı docs/adr/ altındadır.
  *  - Deterministik ve hızlıdır (≤25 durak, §8.3 sınırı).
- *  - Mapbox Directions gibi gerçek bir sağlayıcı ileride aynı
- *    RoutingProvider kontratı arkasında adapter olarak eklenebilir
- *    (spec §15.2); bu modül o adapter'ın da fallback'i olur.
  *
  * Mesafe: Haversine (büyük daire) — spec'in mesafe hesabı gereksinimi.
  * Süre: ulaşım moduna bağlı ortalama şehir-içi hız varsayımı (trafik modeli

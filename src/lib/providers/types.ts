@@ -109,6 +109,26 @@ export interface MapClickDetail {
   readonly markerId?: string;
 }
 
+/**
+ * Rota çizgisi stil rolü — provider-agnostic; adapter sabit paletle eşler
+ * (MapLibre: line-color/line-width paint property; değer kontrattan sızdırılmaz).
+ */
+export type RouteLineRole = 'active' | 'traveled';
+
+/**
+ * Rota çizgisi (polyline) verisi. Yalnızca görsel geometri taşır;
+ * secret/token/URL içermez. MapLibre GeoJSON LineString kaynağına birebir
+ * eşlenebilir (koordinat sırası [lng,lat] adapter sorumluluğunda).
+ */
+export interface RouteLineData {
+  /** ^[A-Za-z0-9_-]{1,64}$ (adapter doğrular; layer/source id injection yüzeyi kapatılır) */
+  readonly id: string;
+  /** ≥2 nokta; adapter sınır doğrular (üst sınır adapter politikası) */
+  readonly points: readonly LatLng[];
+  /** default 'active' */
+  readonly role?: RouteLineRole;
+}
+
 export interface MapHandle {
   flyTo(center: LatLng, zoom: number): void;
   fitBounds(bbox: BBox, paddingPx?: number): void;
@@ -125,6 +145,30 @@ export interface MapHandle {
    * (yeni veri kaynağı YOK); MapLibre adapter'ı aynı sözleşmeyi uygular.
    */
   onModelClick(handler: (model: MapModelPlacement) => void): Unsubscribe;
+  /**
+   * Rota çizgisi ekle/güncelle (id ile idempotent). Adapter RouteLineData'yı
+   * doğrular (id pattern, ≥2 nokta) ve MapLibre eşlenebilir polyline olarak
+   * render eder; veriye dayalı stil/HTML içermez.
+   */
+  addRouteLine(line: RouteLineData): void;
+  /** Verilen id'li rota çizgisini kaldırır (yoksa no-op). */
+  removeRouteLine(id: string): void;
+  /**
+   * Canlı kullanıcı konumu; null → temizle. Marker'lardan ayrı, tekil.
+   * accuracyMeters yalnız görsel gösterge içindir; secret içermez.
+   *
+   * MİNİMAL UI EXTENSION (map-3d-pwa, 2026-08 — canlı navigasyon):
+   * `headingDeg` (0-360) yalnızca görsel yön göstergesidir; adapter değeri
+   * SABIT CSS sınıf paletine kuantalar (8 yön) — inline style YASAK
+   * (CSP §9.4). MapLibre adapter'ı aynı sözleşmeyi uygular.
+   */
+  setUserLocation(
+    position: LatLng | null,
+    options?: {
+      readonly accuracyMeters?: number;
+      readonly headingDeg?: number;
+    },
+  ): void;
   destroy(): void;
 }
 
@@ -203,6 +247,13 @@ export interface GeolocationRead {
   readonly position: LatLng;
   readonly accuracyMeters: number;
   readonly timestampMs: number;
+  /**
+   * 0-360 | NaN/null → undefined (adapter normalize eder); yalnızca görsel
+   * yön göstergesi için. Konum hassasiyeti/secret içermez.
+   */
+  readonly headingDeg?: number;
+  /** m/s; reroute hysteresis kararı çağıranındır, adapter tüketmez */
+  readonly speedMps?: number;
 }
 
 export type GeolocationErrorCode =

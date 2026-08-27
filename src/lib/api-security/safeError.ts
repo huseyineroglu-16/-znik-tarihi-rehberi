@@ -20,6 +20,12 @@ import { NextResponse } from 'next/server';
  *  - INVALID_FILE: dosya doğrulama reddi — magic mismatch, bozuk içerik,
  *    izin verilmeyen tür (400; ayrıntılar details.fields üzerinden güvenli)
  *  - PUBLISH_BLOCKED: publish-gate reddi — scan CLEAN değil / onay yok (409)
+ *
+ * Faz 6 eklentileri (routing, backend-api):
+ *  - ROUTING_UNAVAILABLE: yönlendirme sağlayıcısı geçici olarak yanıt
+ *    veremiyor (timeout/upstream hatası/no-route/geçersiz yanıt) → 502
+ *  - ROUTING_NOT_CONFIGURED: yönlendirme sağlayıcısı yapılandırılmamış
+ *    (ör. MAPBOX_SECRET_TOKEN yok) → 503. Mesajlar generic'tir.
  */
 export const API_ERROR_CODES = [
   'VALIDATION_ERROR',
@@ -32,6 +38,8 @@ export const API_ERROR_CODES = [
   'UNSUPPORTED_MEDIA_TYPE',
   'INVALID_FILE',
   'PUBLISH_BLOCKED',
+  'ROUTING_UNAVAILABLE',
+  'ROUTING_NOT_CONFIGURED',
   'INTERNAL_ERROR',
 ] as const;
 
@@ -48,6 +56,8 @@ const STATUS_BY_CODE: Record<ApiErrorCode, number> = {
   UNSUPPORTED_MEDIA_TYPE: 415,
   INVALID_FILE: 400,
   PUBLISH_BLOCKED: 409,
+  ROUTING_UNAVAILABLE: 502,
+  ROUTING_NOT_CONFIGURED: 503,
   INTERNAL_ERROR: 500,
 };
 

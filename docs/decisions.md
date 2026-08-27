@@ -13,6 +13,7 @@ Format: kısa, spec referanslı. Durum değişikliği project-architecture onay�
 | ADR-0007 | API yolları `/api` (spec birebir); versiyonlama ertelendi | Kabul |
 | ADR-0008 | Medya hattı: quarantine → doğrula → tara → onayla → yayınla | Kabul |
 | ADR-0009 | Site silme: soft delete + audit | Kabul |
+| ADR-0010 | Rota koordinatlarının Mapbox Directions'a anlık iletimi (§16.2 sapması) | Kabul |
 
 ## ADR-0001 — Next.js App Router + TypeScript
 Spec §9 App Router ve server component tercihini bağlıyor. Server component'ler
@@ -69,3 +70,11 @@ yayın, CDN purge + checksum kaydıyla izlenir.
 Spec §5.4 "soft delete VEYA audit'li delete" der; soft delete + audit seçildi
 (integrity referansları: RouteStop, RestorationUpdate). `deletedAt` set edilir;
 tüm public sorgular `deletedAt IS NULL AND published=true` filtresi kullanır.
+
+## ADR-0010 — Rota koordinatları Mapbox Directions'a anlık iletilir
+/ POST /api/routes/optimize gerçek yol geometrisi için koordinatlar
+anlık olarak Mapbox Directions'a iletilir (bilinçli §16.2 sapması).
+Kısıtlar: kimlik YOK, saklanmaz (DB/log/analytics yok), yalnızca rota
+amacı, server-aracı. Sessiz düz çizgi (local) fallback YASAK → 502
+ROUTING_UNAVAILABLE / 503 ROUTING_NOT_CONFIGURED. Tam metin:
+docs/adr/ADR-0010-mapbox-directions-coordinate-transfer.md

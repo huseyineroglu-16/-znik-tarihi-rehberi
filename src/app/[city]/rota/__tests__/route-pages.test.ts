@@ -22,6 +22,7 @@ import RouteDetailPage, {
   generateMetadata as routeDetailMetadata,
 } from '@/app/[city]/rota/[slug]/page';
 import RouteCreatePage from '@/app/[city]/rota/olustur/page';
+import { toNavigatorStops } from '@/components/route-builder/RouteBuilderClient';
 
 const cityFindFirst = vi.mocked(prisma.city.findFirst);
 const routeFindFirst = vi.mocked(prisma.routeTemplate.findFirst);
@@ -228,9 +229,10 @@ describe('/{city}/rota/{slug} — detay (spec §9.2, §13.6)', () => {
   });
 });
 
-describe('/{city}/rota/olustur — rota oluşturma iskeleti (spec §9.2)', () => {
+describe('/{city}/rota/olustur — rota oluşturma (T8: seçim → RouteNavigator)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.unstubAllEnvs();
     vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://iznik.example');
     cityFindFirst.mockResolvedValue(PUBLISHED_CITY as never);
     siteFindMany.mockResolvedValue([
@@ -253,15 +255,61 @@ describe('/{city}/rota/olustur — rota oluşturma iskeleti (spec §9.2)', () =>
     const html = await render(RouteCreatePage(pageProps({ city: 'iznik' })));
     expect(html).toContain('Yeşil Cami');
     expect(html).toContain('type="checkbox"');
-    // Optimize butonu Faz 6'ya kadar devre dışı (API henüz yok)
+    // Tek geçerli eser → "Rotayı Oluştur" devre dışı (server 2..25 sınırı)
     expect(html).toContain('disabled');
     // Yalnız published eserler sorgulandı
     const where = (siteFindMany.mock.calls[0]![0] as { where: unknown }).where as Record<string, unknown>;
     expect(where['published']).toBe(true);
   });
 
+  it('seçim ekranı: full-viewport harita + sheet; GPS ipucu + Mapbox gizlilik notu (default provider)', async () => {
+    // ROUTING_PROVIDER verilmez → default mapbox-directions (ADR-0010)
+    const html = await render(RouteCreatePage(pageProps({ city: 'iznik' })));
+    // Tek haritalı akış düzeni (city-home deseni)
+    expect(html).toContain('route-builder-flow');
+    expect(html).toContain('route-builder-sheet');
+    expect(html).toContain('data-map-slot="iznik"');
+    // Şehir markerları (getCityMapData — ev sahibi parite) MapView'e gider
+    expect(html).toContain('Rotayı Oluştur');
+    expect(html).toContain('izin vermezseniz rota ilk duraktan başlar');
+    expect(html).toContain('Mapbox');
+    // Test başlangıç konumu KALDIRILDI — sabit koordinat etiketi YOK
+    expect(html).not.toContain('Test başlangıç konumu');
+  });
+
+  it('NEGATİF: local provider → Mapbox notu YOK (yanlış bilgilendirme olmaz); yaklaşık rota notu var', async () => {
+    vi.stubEnv('ROUTING_PROVIDER', 'local');
+    const html = await render(RouteCreatePage(pageProps({ city: 'iznik' })));
+    expect(html).not.toContain('Mapbox');
+    expect(html).toContain('yaklaşık');
+    expect(html).toContain('üçüncü tarafa iletilmez');
+  });
+
   it('unpublished şehir → 404', async () => {
     cityFindFirst.mockResolvedValue(null as never);
     await expectNotFound(RouteCreatePage(pageProps({ city: 'iznik' })));
+  });
+});
+
+describe('toNavigatorStops — Navigator durağı üretimi (fail-closed)', () => {
+  const SITES = [
+    { slug: 'a', name: 'A', lat: 40.44, lng: 29.72 },
+    { slug: 'b', name: 'B', lat: 40.45, lng: 29.73 },
+    // Geçersiz koordinat → seçilse bile durak OLAMAZ
+    { slug: 'bad', name: 'Bad', lat: Number.NaN, lng: 29.72 },
+    { slug: 'nocoord', name: 'NoCoord' },
+  ];
+
+  it('POZİTİF: yalnız seçili + geçerli koordinatlı eserler Navigator durağı olur', () => {
+    const stops = toNavigatorStops(SITES, new Set(['a', 'b', 'bad', 'nocoord']));
+    expect(stops).toEqual([
+      { id: 'a', name: 'A', lat: 40.44, lng: 29.72 },
+      { id: 'b', name: 'B', lat: 40.45, lng: 29.73 },
+    ]);
+  });
+
+  it('NEGATİF: seçim yok → boş dizi; bozuk koordinat tek başına ATLANIR', () => {
+    expect(toNavigatorStops(SITES, new Set())).toEqual([]);
+    expect(toNavigatorStops(SITES, new Set(['bad']))).toEqual([]);
   });
 });

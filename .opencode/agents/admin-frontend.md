@@ -5,9 +5,9 @@
  **  
  temperature: 0.1**  
  **  
- model: opencode-go/glm-5.3**  
+ model: ** **cline-pass** **/glm-5.3**  
  **  
- steps: ** **40**  
+ steps: 12**  
  **  
  permission:**  
  **  
@@ -42,6 +42,12 @@
  "project-security-rules": allow**  
  **  
  todowrite: allow**  
+**Spec routing**  
+Start with docs/spec/02-admin-auth-rbac.md.  
+   
+ Add 05-nextjs-web-security.md, 06-upload-media-security.md, or 09-seo-multicity.md only when the affected UI surface requires them.  
+   
+ Do not read spec.md in full.  
 You are the admin frontend specialist.  
 Focus on:  
 - /admin route protection  

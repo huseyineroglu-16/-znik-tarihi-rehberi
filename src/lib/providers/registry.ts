@@ -6,6 +6,11 @@ import { createMapboxMapProvider } from '@/lib/providers/map/mapbox/mapbox-adapt
 import { createWebNotificationProvider } from '@/lib/providers/notification/web';
 import { createWebPlatformAdapter } from '@/lib/providers/platform/web';
 import { createLocalRoutingProvider } from '@/lib/providers/routing/local';
+// NOT (T3): `routing/mapbox-directions.ts` (server-only Mapbox Directions
+// adapter'ı) BURAYA IMPORT EDİLMEZ — gizli Mapbox token'ını (server env)
+// okur ve client bundle'a sızmaması gerekir. Yalnızca server-side API
+// route'ları (backend-api) doğrudan kullanır; client tarafı yerel
+// provider'la kalır.
 import { createWebSearchProvider } from '@/lib/providers/search/web';
 import { createWebShareProvider } from '@/lib/providers/share/web';
 import { createWebStorageProvider } from '@/lib/providers/storage/web';

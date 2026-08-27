@@ -5,9 +5,9 @@
  **  
  temperature: 0.05**  
  **  
- model: opencode-go/kimi-k3**  
+ model: ** **cline-pass** **/kimi-k3**  
  **  
- steps: ** **40**  
+ steps: 10**  
  **  
  permission:**  
  **  
@@ -62,6 +62,10 @@
  "canonical-infrastructure-ownership": allow**  
  **  
  edit: deny**  
+**Spec routing**  
+Start with docs/spec/01-security-core.md plus the task-listed domain module(s).  
+   
+ Review the diff first; expand context only from a concrete dependency. Do not read spec.md in full.  
 You are the independent security reviewer.  
 Treat spec.md as binding. Do not modify source code.  
 Review applicable areas:  

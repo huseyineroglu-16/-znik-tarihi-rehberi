@@ -9,9 +9,19 @@ import {
 import { withApiHandler } from '@/lib/api-security/withApiHandler';
 import { createLocalRoutingProvider } from '@/lib/providers/routing/local';
 import {
+  MapboxDirectionsError,
+  createMapboxDirectionsRoutingProvider,
+} from '@/lib/providers/routing/mapbox-directions';
+import {
   MAX_ROUTE_STOPS,
   MIN_ROUTE_STOPS,
 } from '@/lib/routing/optimize';
+import { resolveRoutingProviderKind } from '@/lib/routing/provider-kind';
+import {
+  GEOMETRY_SIMPLIFY_TOLERANCE_M,
+  MAX_ROUTE_GEOMETRY_POINTS,
+  simplifyRouteLegGeometries,
+} from '@/lib/routing/simplify';
 import type { LatLng, RouteStopInput, TransportMode } from '@/lib/providers/types';
 
 /**
@@ -22,17 +32,27 @@ import type { LatLng, RouteStopInput, TransportMode } from '@/lib/providers/type
  *    range kontrolü, transport whitelist (walking|car|bike — §7.10),
  *    bilinmeyen alanlar REDDEDİLİR, stop id uzunluk/biçim sınırı.
  *  - Rate limit: 'routeOptimize' (IP bazlı, config-driven).
- *  - Konum gizliliği (§16.2): koordinatlar YALNIZCA anlık optimizasyon için
- *    kullanılır — sunucuda SAKLANMAZ, loglanmaz, yanıt yalnızca optimize
- *    edilmiş sıra + mesafe/süre içerir.
- *  - RoutingProvider server-side çağrılır (yerel NN+2-opt; harici API
- *    bağımlılığı yok — gerekçe src/lib/routing/optimize.ts başlığında).
+ *  - Konum gizliliği (§16.2 + ADR-0010): koordinatlar YALNIZCA anlık
+ *    optimizasyon için kullanılır — sunucuda SAKLANMAZ, DB/log/analytics'e
+ *    YAZILMAZ, kimlik bağlanmaz. `ROUTING_PROVIDER=mapbox-directions`
+ *    (default) iken koordinatlar anlık olarak Mapbox Directions'a iletilir
+ *    (bilinçli, ADR ile belgelenmiş sapma — bkz. docs/adr/). `local`
+ *    sağlayıcı harici çağrı yapmaz (approximate: true).
+ *  - Provider config-driven: env `ROUTING_PROVIDER` =
+ *    `mapbox-directions` (default) | `local`. Directions adapter'ı
+ *    SERVER-ONLY import edilir (MAPBOX_SECRET_TOKEN client'a girmez);
+ *    client registry'sine bağlanmaz.
+ *  - Directions hatası (timeout/mapbox-error/no-route/invalid-response)
+ *    → 502 ROUTING_UNAVAILABLE güvenli zarfı; token yok → 503
+ *    ROUTING_NOT_CONFIGURED. Sessiz düz çizgi (local'e gizli fallback)
+ *    YASAKTIR (ADR-0010) — hata açık iletilir.
+ *  - Yanıt boyutu: toplam geometri noktası üst sınırı
+ *    (MAX_ROUTE_GEOMETRY_POINTS) — aşılırsa tek kanonik basitleştirici
+ *    (src/lib/routing/simplify.ts) devreye girer.
  */
 
 const STOP_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const TRANSPORT_MODES: readonly TransportMode[] = ['walking', 'car', 'bike'];
-
-const routingProvider = createLocalRoutingProvider();
 
 function validateLatLngObject(value: unknown, field: string): LatLng {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
@@ -131,22 +151,63 @@ export const POST = withApiHandler(
     const start = body.start !== undefined ? validateLatLngObject(body.start, 'start') : undefined;
     const end = body.end !== undefined ? validateLatLngObject(body.end, 'end') : undefined;
 
-    const optimized = await routingProvider.optimizeStops({
-      stops,
-      ...(start ? { start } : {}),
-      ...(end ? { end } : {}),
-      transportMode,
-    });
+    const providerKind = resolveRoutingProviderKind();
+    const routingProvider =
+      providerKind === 'local'
+        ? createLocalRoutingProvider()
+        : createMapboxDirectionsRoutingProvider();
 
-    // Yanıt yalnızca sıra + mesafe/süre (§16.2 — konum/kişisel veri YOK).
+    let optimized;
+    try {
+      optimized = await routingProvider.optimizeStops({
+        stops,
+        ...(start ? { start } : {}),
+        ...(end ? { end } : {}),
+        transportMode,
+      });
+    } catch (err) {
+      // Directions hataları → güvenli zarf; iç mesaj/koordinat/token SIZMAZ.
+      // Sessiz local fallback YOK (ADR-0010) — hata açık iletilir.
+      if (err instanceof MapboxDirectionsError) {
+        if (err.code === 'missing-token') {
+          throw new ApiError(
+            'ROUTING_NOT_CONFIGURED',
+            'Rota servisi yapılandırılmamış.',
+            { status: 503 },
+          );
+        }
+        throw new ApiError(
+          'ROUTING_UNAVAILABLE',
+          'Rota servisi şu anda kullanılamıyor.',
+          { status: 502 },
+        );
+      }
+      throw err;
+    }
+
+    // Yanıt boyutu güvenliği: toplam geometri noktası üst sınırı
+    // (tek kanonik basitleştirici; leg uçları korunur, mesafe/süre
+    // Directions'ın gerçek değerleridir ve DEĞİŞTİRİLMEZ).
+    const legGeometries = simplifyRouteLegGeometries(
+      optimized.legs.map((leg) => leg.geometry ?? []),
+      {
+        maxTotalPoints: MAX_ROUTE_GEOMETRY_POINTS,
+        toleranceMeters: GEOMETRY_SIMPLIFY_TOLERANCE_M,
+      },
+    );
+
+    // Yanıt: sıra + mesafe/süre + yol geometrisi (additive; §16.2 —
+    // koordinatlar DB/log/analytics'e YAZILMAZ, yalnızca anlık yanıt).
     return Response.json({
       orderedStopIds: optimized.orderedStopIds,
-      legs: optimized.legs.map((leg) => ({
+      legs: optimized.legs.map((leg, i) => ({
         distanceMeters: leg.distanceMeters,
         durationMin: leg.durationMin,
+        geometry: legGeometries[i]!,
       })),
       totalDistanceMeters: optimized.totalDistanceMeters,
       totalDurationMin: optimized.totalDurationMin,
+      approximate: providerKind === 'local',
     });
   },
 );

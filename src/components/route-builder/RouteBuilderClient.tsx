@@ -1,35 +1,47 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import type { LanguageCode, TransportMode } from '@/lib/providers/types';
+import { useMemo, useState, type ReactNode } from 'react';
+import { MapView } from '@/components/map/MapView';
+import { RouteNavigator } from '@/components/route-navigator/RouteNavigator';
+import type { NavigatorStop } from '@/components/route-navigator/navigator-core';
+import type {
+  LanguageCode,
+  LatLng,
+  MapMarkerData,
+  TransportMode,
+} from '@/lib/providers/types';
 
 /**
  * Rota oluşturucu — CLIENT COMPONENT (spec §9.2 /{city}/rota/olustur, §7.10).
  *
- * Güvenlik modeli:
- *  - Seçim durumu (duraklar, ulaşım) YALNIZCA client-side useState'te tutulur;
- *    DB'ye/analytics'e/loga YAZILMAZ.
- *  - Optimizasyon POST /api/routes/optimize'a gider; otorite SERVER'dır
- *    (§8.5): durak sayısı 2..25, lat/lng range, transport whitelist ve
- *    bilinmeyen alan reddi orada doğrulanır. Client verisi güvenilmez.
+ * Tek haritalı akış (onaylı mimari plan):
+ *  - SEÇİM: full-viewport MapView (şehir markerları — published-only) +
+ *    üstünde mobil-friendly sheet (seçim formu korunur).
+ *  - "Rotayı Oluştur": registry.geolocation.getCurrent (dinamik import,
+ *    provider arkasında, ~8sn istemci üst sınırı). Konum VARSA start =
+ *    konum; reddi/timeout/desteklenmeyen → start YOK + UI bilgilendirmesi
+ *    ("rota ilk duraktan başlar") — rota BLOKLANMAZ.
+ *  - ÖNİZLEME + CANLI NAVİGASYON: RouteNavigator panel olur; MapView
+ *    RouteNavigator'ın render-prop'u ile AYNI harita örneğinde kalır
+ *    (remount YOK); önizlemede fitBounds tüm rotayı gösterir.
+ *
+ * Güvenlik/gizlilik modeli:
+ *  - Seçim ve start konumu YALNIZCA client-side React state'te tutulur;
+ *    DB'ye/analytics'e/loga YAZILMAZ. §16.2: konum yalnız anlık istekte
+ *    kullanılır — storage (localStorage/sessionStorage), URL ve log YASAK.
+ *  - Optimizasyon otoritesi SERVER'dır (§8.5): durak sayısı 2..25, lat/lng
+ *    range, transport whitelist ve bilinmeyen alan reddi /api/routes/optimize
+ *    tarafında doğrulanır. Client verisi güvenilmez; geçersiz koordinatlı
+ *    eser durak listesine ALINMAZ (fail-closed erken UX geri bildirimi).
  *  - Ulaşım modu sabit whitelist'tir (walking/car/bike — §7.10; değerler
  *    kanonik TransportMode kontratıyla `satisfies` ile kilitlenir);
  *    serbest metin YOK.
- *  - Başlangıç noktası TEST sabitidir: yalnız istek gövdesinde gönderilir,
- *    server'da saklanmaz (§16.2 konum gizliliği), UI'da açıkça etiketlenir.
- *  - Hata zarfı kanonik { error: { code, message } } biçimidir (§8.2);
- *    kullanıcıya YALNIZ server'ın güvenli generic message'ı gösterilir.
+ *  - Gizlilik notu (Mapbox'a iletim — ADR-0010) yalnızca mapbox-directions
+ *    sağlayıcı modunda gösterilir; local sağlayıcıda koordinatlar dışarı
+ *    İLETİLMEZ (yanlış bilgilendirme YOK).
  *  - Client component'e secret GEÇMEZ (§9.1); prop'lar yalnız published
  *    server sorgusundan türetilmiş görünen verilerdir (koordinatlar public
  *    içerik parçasıdır, secret değildir).
- *
- * Rota önizlemesi: erişilebilir SVG polyline (start → optimize sıralı
- * duraklar). MapProvider kontratı (project-architecture sahipliği) henüz
- * çizgi/polyline DESTEKLEMEDİĞİ için provider'a dokunulmadan SVG kullanılır;
- * MapHandle'e polyline yeteneği eklendiğinde bu önizleme map-3d-pwa
- * sahipliğinde harita katmanına taşınabilir (belgeleme notu, §15.2).
- * SVG'de inline style YERİNE presentation attribute kullanılır (CSP
- * style-src 'self' ile uyumlu); ham dış URL/innerHTML/dangerouslySetInnerHTML YOK.
  */
 
 const TRANSPORT_OPTIONS = [
@@ -49,14 +61,11 @@ const MIN_STOPS = 2;
 const MAX_STOPS = 25;
 
 /**
- * Test başlangıç konumu — YALNIZ optimize isteğinin `start` alanında
- * gönderilir; server'da saklanmaz/loglanmaz (§16.2), client'ta kalıcı
- * depoya yazılmaz. UI'da "Test başlangıç konumu" olarak etiketlenir.
+ * Tek atımlık konum isteği istemci üst sınırı (~8sn): sağlayıcı timeout'u
+ * (permission prompt + ilk fix) aşılırsa akış start'sız devam eder —
+ * "Rotayı Oluştur" asılı KALMAZ.
  */
-const TEST_START_POINT = {
-  lat: 40.42010892435537,
-  lng: 29.71776188690767,
-} as const;
+export const CURRENT_POSITION_TIMEOUT_MS = 8000;
 
 export interface RouteBuilderSite {
   slug: string;
@@ -69,27 +78,6 @@ export interface RouteBuilderSite {
   lat?: number;
   lng?: number;
 }
-
-interface OptimizedRouteResult {
-  readonly orderedStopIds: readonly string[];
-  readonly totalDistanceMeters: number;
-  readonly totalDurationMin: number;
-}
-
-interface ResolvedStop {
-  readonly slug: string;
-  readonly name: string;
-  readonly lat: number;
-  readonly lng: number;
-}
-
-type BuilderState =
-  | { readonly status: 'idle' }
-  | { readonly status: 'loading' }
-  | { readonly status: 'error'; readonly message: string }
-  | { readonly status: 'success'; readonly result: OptimizedRouteResult };
-
-// ═══════════════ Saf yardımcılar (client savunma katmanı) ═══════════════
 
 /** Yayınlanmış eser koordinatını doğrular; geçersizse null (fail-closed). */
 function sitePosition(site: RouteBuilderSite): { lat: number; lng: number } | null {
@@ -109,217 +97,142 @@ function sitePosition(site: RouteBuilderSite): { lat: number; lng: number } | nu
 }
 
 /**
- * Başarı yanıtı şekil doğrulaması — client yanıtı DAHİ güvenilmez kabul
- * edilir; bozuk/beklenmeyen şema → güvenli generic hata (§8.2).
+ * Seçili eserleri Navigator duraklarına çevirir (test edilebilir saf
+ * yardımcı): seçili OLMAYAN ve koordinatı geçersiz olan eserler
+ * ATLANIR (fail-closed — uydurma/bozuk durak Navigator'a girmez).
  */
-function parseOptimizeResponse(raw: unknown): OptimizedRouteResult | null {
-  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const record = raw as Record<string, unknown>;
-
-  const ids = record.orderedStopIds;
-  if (!Array.isArray(ids) || ids.length < 1 || ids.length > MAX_STOPS) return null;
-  const allValidIds = ids.every(
-    (id) => typeof id === 'string' && id.length >= 1 && id.length <= 64,
-  );
-  if (!allValidIds) return null;
-
-  const distance = record.totalDistanceMeters;
-  const duration = record.totalDurationMin;
-  if (typeof distance !== 'number' || !Number.isFinite(distance) || distance < 0) return null;
-  if (typeof duration !== 'number' || !Number.isFinite(duration) || duration < 0) return null;
-
-  return {
-    orderedStopIds: ids as readonly string[],
-    totalDistanceMeters: distance,
-    totalDurationMin: duration,
-  };
-}
-
-/**
- * Kanonik hata zarfından { error: { message } } güvenli mesajı alır.
- * Zarf bozuksa/eksikse fallback generic mesaj döner — server mesajları
- * zaten generic/güvenlidir (§8.2); React metin olarak render edilir
- * (HTML enjeksiyon yüzeyi yok).
- */
-function parseSafeErrorMessage(raw: unknown, fallback: string): string {
-  if (raw !== null && typeof raw === 'object' && !Array.isArray(raw)) {
-    const error = (raw as Record<string, unknown>).error;
-    if (error !== null && typeof error === 'object' && !Array.isArray(error)) {
-      const message = (error as Record<string, unknown>).message;
-      if (typeof message === 'string' && message.trim().length > 0 && message.length <= 500) {
-        return message;
-      }
-    }
-  }
-  return fallback;
-}
-
-/** Optimize sırayı bilinen published eserlere çözer; bilinmeyen id ATLANIR. */
-function resolveOrderedStops(
-  result: OptimizedRouteResult,
+export function toNavigatorStops(
   sites: readonly RouteBuilderSite[],
-): ResolvedStop[] {
-  const bySlug = new Map<string, RouteBuilderSite>();
-  for (const site of sites) bySlug.set(site.slug, site);
-  const stops: ResolvedStop[] = [];
-  for (const id of result.orderedStopIds) {
-    const site = bySlug.get(id);
-    if (!site) continue;
+  selected: ReadonlySet<string>,
+): NavigatorStop[] {
+  const stops: NavigatorStop[] = [];
+  for (const site of sites) {
+    if (!selected.has(site.slug)) continue;
     const position = sitePosition(site);
     if (!position) continue;
-    stops.push({ slug: site.slug, name: site.name, ...position });
+    stops.push({
+      id: site.slug,
+      name: site.name,
+      lat: position.lat,
+      lng: position.lng,
+    });
   }
   return stops;
 }
 
-function formatDistance(meters: number): string {
-  if (meters >= 1000) return `${(meters / 1000).toFixed(1)} km`;
-  return `${Math.round(meters)} m`;
-}
+// ═══════════════ Tek atımlık konum çözümü (provider arkasında — §16.2) ═══════════════
 
-function formatDuration(minutes: number, lang: LanguageCode): string {
-  const total = Math.max(0, Math.round(minutes));
-  const hours = Math.floor(total / 60);
-  const rest = total % 60;
-  if (hours === 0) return lang === 'en' ? `${rest} min` : `${rest} dk`;
-  if (rest === 0) return lang === 'en' ? `${hours} h` : `${hours} sa`;
-  return lang === 'en' ? `${hours} h ${rest} min` : `${hours} sa ${rest} dk`;
-}
-
-// ═══════════════ SVG rota önizlemesi ═══════════════
-
-const PREVIEW_W = 320;
-const PREVIEW_H = 200;
-const PREVIEW_PAD = 28;
-
-interface PreviewPoint {
-  readonly key: string;
-  readonly lat: number;
-  readonly lng: number;
-  readonly kind: 'start' | 'stop';
-  /** Durak sıra numarası (start için 0). */
-  readonly order: number;
-}
-
-interface ProjectedPoint extends PreviewPoint {
-  readonly x: number;
-  readonly y: number;
-}
+export type StartResolution =
+  | { readonly kind: 'located'; readonly start: LatLng }
+  | { readonly kind: 'fallback' };
 
 /**
- * Basit düzlemsel projeksiyon: lat/lng sınır kutusu → viewBox. Küçük şehir
- * alanı için yeterlidir; bozulmuş (tek nokta) kutularda merkezleme yapılır.
+ * "Rotayı Oluştur" anında tek atımlık konum isteği — registry dinamik
+ * import edilir (mapbox-gl chunk'ı istenmeden yüklenmez; MapView deseni)
+ * VE konum YALNIZCA provider arkasında okunur (doğrudan browser API YASAK).
+ * Her hata yolu (izin reddi/timeout/desteklenmeyen/geçersiz koordinat)
+ * → fallback: rota İLK DURAKTAN başlar, akış BLOKLANMAZ. Sonuç yalnız
+ * anlık oturum state'ine gider — saklanmaz (§16.2).
  */
-function projectPoints(points: readonly PreviewPoint[]): ProjectedPoint[] {
-  if (points.length === 0) return [];
-  let minLat = Infinity;
-  let maxLat = -Infinity;
-  let minLng = Infinity;
-  let maxLng = -Infinity;
-  for (const point of points) {
-    minLat = Math.min(minLat, point.lat);
-    maxLat = Math.max(maxLat, point.lat);
-    minLng = Math.min(minLng, point.lng);
-    maxLng = Math.max(maxLng, point.lng);
+export async function resolveStart(): Promise<StartResolution> {
+  try {
+    const { getProviderRegistry } = await import('@/lib/providers/registry');
+    const geolocation = getProviderRegistry().geolocation;
+    if (!geolocation.isSupported()) return { kind: 'fallback' };
+    const read = await geolocation.getCurrent({
+      timeoutMs: CURRENT_POSITION_TIMEOUT_MS,
+      highAccuracy: true,
+    });
+    // navigator-core.ts isValidLatLng eşdeğeri WGS84 aralık kontrolü:
+    // NaN/Infinity VE aralık dışı (lat ±90, lng ±180) GPS okumaları
+    // reddedilir → fallback (rota ilk duraktan başlar, hata ekranı YOK).
+    if (
+      Number.isFinite(read.position.lat) &&
+      Number.isFinite(read.position.lng) &&
+      read.position.lat >= -90 &&
+      read.position.lat <= 90 &&
+      read.position.lng >= -180 &&
+      read.position.lng <= 180
+    ) {
+      return {
+        kind: 'located',
+        start: { lat: read.position.lat, lng: read.position.lng },
+      };
+    }
+    return { kind: 'fallback' };
+  } catch {
+    // İzin reddi / timeout / position_unavailable / beklenmeyen hata →
+    // start YOK; kullanıcı bilgilendirilir, rota ilk duraktan başlar.
+    return { kind: 'fallback' };
   }
-  const spanLat = maxLat - minLat;
-  const spanLng = maxLng - minLng;
-  const innerW = PREVIEW_W - PREVIEW_PAD * 2;
-  const innerH = PREVIEW_H - PREVIEW_PAD * 2;
-  return points.map((point) => ({
-    ...point,
-    x:
-      spanLng > 1e-9
-        ? PREVIEW_PAD + ((point.lng - minLng) / spanLng) * innerW
-        : PREVIEW_W / 2,
-    y:
-      spanLat > 1e-9
-        ? PREVIEW_PAD + ((maxLat - point.lat) / spanLat) * innerH
-        : PREVIEW_H / 2,
-  }));
 }
 
-/**
- * Erişilebilir SVG önizleme: start (altın) + optimize sıralı duraklar
- * (petrol, sıra numaralı) ve polyline. Renkler globals.css paletinin sabit
- * karşılıklarıdır; inline style KULLANILMAZ (CSP style-src 'self').
- */
-function RoutePreviewSvg({
-  points,
-  ariaLabel,
-}: {
-  points: readonly PreviewPoint[];
-  ariaLabel: string;
-}) {
-  const projected = projectPoints(points);
-  if (projected.length === 0) return null;
-  const polylinePoints = projected
-    .map((point) => `${point.x.toFixed(2)},${point.y.toFixed(2)}`)
-    .join(' ');
+/** Aktif navigasyon oturumu — başlatma anındaki seçimin anlık görüntüsü. */
+export interface NavigatorSession {
+  readonly stops: readonly NavigatorStop[];
+  readonly transportMode: TransportOption;
+  /** Gerçek GPS başlangıcı; yoksa rota ilk sıralı duraktan başlar. */
+  readonly start?: LatLng;
+  /** GPS alınamadı → UI bilgilendirmesi ("rota ilk duraktan başlar"). */
+  readonly locationFallback: boolean;
+}
 
+// ═══════════════ Oturum görünümü (test edilebilir ayrık bileşen) ═══════════════
+
+/**
+ * Oturum aşaması: RouteNavigator (panel) + render-prop ile ÖDÜNÇ harita
+ * prop'ları; MapView bu bileşen ağacında kararlı konumda kalır — önizleme →
+ * "Tura Başla" → canlı navigasyon aynı harita ÖRNEĞİNDE ilerler.
+ */
+export function RouteBuilderSessionView({
+  citySlug,
+  lang,
+  center,
+  zoom,
+  approximate,
+  cityMarkers,
+  session,
+  onExit,
+}: {
+  citySlug: string;
+  lang: LanguageCode;
+  center: LatLng;
+  zoom: number;
+  approximate: boolean;
+  cityMarkers: readonly MapMarkerData[];
+  session: NavigatorSession;
+  onExit: () => void;
+}): ReactNode {
+  const label =
+    lang === 'en' ? 'Route navigation map' : 'Rota navigasyon haritası';
   return (
-    <svg
-      viewBox={`0 0 ${PREVIEW_W} ${PREVIEW_H}`}
-      role="img"
-      aria-label={ariaLabel}
-      className="route-builder__preview"
+    <RouteNavigator
+      citySlug={citySlug}
+      lang={lang}
+      stops={session.stops}
+      {...(session.start !== undefined ? { start: session.start } : {})}
+      transportMode={session.transportMode}
+      approximate={approximate}
+      locationFallback={session.locationFallback}
+      onExit={onExit}
     >
-      <rect
-        x="1"
-        y="1"
-        width={PREVIEW_W - 2}
-        height={PREVIEW_H - 2}
-        rx="10"
-        fill="#f6f1e7"
-        stroke="#e3dac7"
-        strokeWidth="2"
-      />
-      {projected.length > 1 ? (
-        <polyline
-          points={polylinePoints}
-          fill="none"
-          stroke="#0e8f96"
-          strokeWidth="3"
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        />
-      ) : null}
-      {projected.map((point) =>
-        point.kind === 'start' ? (
-          <circle
-            key={point.key}
-            cx={point.x}
-            cy={point.y}
-            r="7"
-            fill="#b98a1f"
-            stroke="#fffdf8"
-            strokeWidth="2"
+      {(map) => (
+        <div className="route-builder-flow__map">
+          <MapView
+            citySlug={citySlug}
+            center={center}
+            zoom={zoom}
+            lang={lang}
+            markers={[...cityMarkers, ...map.markers]}
+            routeLines={map.routeLines}
+            userLocation={map.userLocation}
+            focusUserLocation={map.focusUserLocation}
+            fitBounds={map.fitBounds}
+            label={label}
           />
-        ) : (
-          <g key={point.key}>
-            <circle
-              cx={point.x}
-              cy={point.y}
-              r="8"
-              fill="#11404f"
-              stroke="#fffdf8"
-              strokeWidth="2"
-            />
-            <text
-              x={point.x}
-              y={point.y}
-              textAnchor="middle"
-              dy="0.35em"
-              fill="#fffdf8"
-              fontSize="9"
-              fontWeight="700"
-            >
-              {point.order}
-            </text>
-          </g>
-        ),
+        </div>
       )}
-    </svg>
+    </RouteNavigator>
   );
 }
 
@@ -328,13 +241,26 @@ function RoutePreviewSvg({
 export function RouteBuilderClient({
   sites,
   lang,
+  citySlug,
+  center,
+  zoom,
+  approximate,
+  cityMarkers,
 }: {
   sites: readonly RouteBuilderSite[];
   lang: LanguageCode;
+  citySlug: string;
+  center: LatLng;
+  zoom: number;
+  /** true → local provider (yaklaşık rota); canlı navigasyon kapalı. */
+  approximate: boolean;
+  /** Published-only şehir markerları (getCityMapData — ev sahibi parite). */
+  cityMarkers: readonly MapMarkerData[];
 }) {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [transport, setTransport] = useState<TransportOption>('walking');
-  const [state, setState] = useState<BuilderState>({ status: 'idle' });
+  const [session, setSession] = useState<NavigatorSession | null>(null);
+  const [locating, setLocating] = useState(false);
 
   const labels =
     lang === 'en'
@@ -343,44 +269,34 @@ export function RouteBuilderClient({
           empty: 'No published sites to select in this city yet.',
           sitesLegend: 'Select stops',
           selected: (n: number) => `${n} stops selected`,
-          minSelection: 'Select at least 2 stops to create a route.',
+          minSelection: 'Select at least 2 stops to start navigation.',
           transport: 'Transport',
-          startPoint: 'Test start location',
-          startPointNote: 'Used only to calculate this route; never stored.',
-          optimize: 'Create route',
-          optimizing: 'Calculating route…',
-          errorGeneric: 'Route could not be created. Please try again later.',
-          resultTitle: 'Optimized route',
-          resultSummary: (n: number, distance: string, duration: string) =>
-            `Route ready: ${n} stops, ${distance}, about ${duration}.`,
-          distance: 'Total distance',
-          duration: 'Estimated time',
-          retry: 'Try again',
+          gpsHint:
+            'When you create the route, your location is requested once; if permission is denied, the route starts from the first stop.',
+          locating: 'Getting your location…',
+          privacyNote:
+            'Stop coordinates and — if you grant permission — your start location are sent to Mapbox for route calculation; your location is never stored.',
+          approximateNote:
+            'Route is calculated locally as an approximate (as-the-crow-flies) line; coordinates are not sent to any third party.',
+          navigate: 'Create route',
           clear: 'Clear',
-          previewAria: (n: number) =>
-            `Route preview: test start point and ${n} stops in optimized order`,
         }
       : {
           title: 'Kendi rotanı oluştur',
           empty: 'Bu şehirde henüz seçilebilir yayınlanmış eser yok.',
           sitesLegend: 'Durakları seç',
           selected: (n: number) => `${n} durak seçildi`,
-          minSelection: 'Rota oluşturmak için en az 2 durak seçin.',
+          minSelection: 'Navigasyonu başlatmak için en az 2 durak seçin.',
           transport: 'Ulaşım',
-          startPoint: 'Test başlangıç konumu',
-          startPointNote: 'Yalnız rota hesabı için kullanılır; saklanmaz.',
-          optimize: 'Rotayı oluştur',
-          optimizing: 'Rota hesaplanıyor…',
-          errorGeneric: 'Rota oluşturulamadı. Lütfen daha sonra tekrar deneyin.',
-          resultTitle: 'Optimize edilmiş rota',
-          resultSummary: (n: number, distance: string, duration: string) =>
-            `Rota hazır: ${n} durak, ${distance}, yaklaşık ${duration}.`,
-          distance: 'Toplam mesafe',
-          duration: 'Tahmini süre',
-          retry: 'Yeniden dene',
+          gpsHint:
+            'Rotayı oluşturduğunuzda konumunuz bir kez istenir; izin vermezseniz rota ilk duraktan başlar.',
+          locating: 'Konum alınıyor…',
+          privacyNote:
+            'Rotayı oluşturduğunuzda durak koordinatları ve izin verirseniz başlangıç konumunuz Mapbox\u2019a iletilir; konumunuz saklanmaz.',
+          approximateNote:
+            'Rota yerelde yaklaşık (kuş uçuşu) olarak hesaplanır; koordinatlar üçüncü tarafa iletilmez.',
+          navigate: 'Rotayı Oluştur',
           clear: 'Temizle',
-          previewAria: (n: number) =>
-            `Rota önizlemesi: test başlangıç noktası ve optimize sıradaki ${n} durak`,
         };
 
   /** Gönderilebilir duraklar: seçili + geçerli koordinatlı (fail-closed). */
@@ -392,8 +308,7 @@ export function RouteBuilderClient({
     [sites, selected],
   );
 
-  const loading = state.status === 'loading';
-  const canSubmit = validStops.length >= MIN_STOPS && !loading;
+  const canNavigate = validStops.length >= MIN_STOPS && !locating;
 
   function toggle(slug: string): void {
     setSelected((prev) => {
@@ -408,200 +323,143 @@ export function RouteBuilderClient({
     });
   }
 
-  async function handleOptimize(): Promise<void> {
-    if (validStops.length < MIN_STOPS || loading) return;
-    setState({ status: 'loading' });
-    try {
-      const response = await fetch('/api/routes/optimize', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({
-          stops: validStops.map((site) => {
-            const position = sitePosition(site);
-            return { id: site.slug, lat: position?.lat, lng: position?.lng };
-          }),
-          start: { lat: TEST_START_POINT.lat, lng: TEST_START_POINT.lng },
-          transportMode: transport,
-        }),
-      });
-      const raw: unknown = await response.json().catch(() => null);
-      if (!response.ok) {
-        setState({
-          status: 'error',
-          message: parseSafeErrorMessage(raw, labels.errorGeneric),
-        });
-        return;
-      }
-      const result = parseOptimizeResponse(raw);
-      if (!result) {
-        // Geçersiz/bozuk yanıt gövdesi → güvenli generic hata (§8.2).
-        setState({ status: 'error', message: labels.errorGeneric });
-        return;
-      }
-      setState({ status: 'success', result });
-    } catch {
-      setState({ status: 'error', message: labels.errorGeneric });
-    }
+  /**
+   * "Rotayı Oluştur": tek atımlık GPS (provider arkasında, ~8sn üst sınır)
+   * → konum VARSA session.start; hata/red/timeout → start YOK +
+   * locationFallback bilgilendirmesi. Rota her durumda oluşturulur.
+   */
+  async function handleNavigate(): Promise<void> {
+    if (!canNavigate || session !== null) return;
+    setLocating(true);
+    const resolution = await resolveStart();
+    setLocating(false);
+    // Anlık görüntü: navigasyon sırasında seçim değişmez (seçim sheet'i
+    // gizlidir); çıkışta seçim yerinde kalır. start yalnız React state'te
+    // (storage/URL YASAK — §16.2).
+    setSession({
+      stops: toNavigatorStops(sites, selected),
+      transportMode: transport,
+      ...(resolution.kind === 'located' ? { start: resolution.start } : {}),
+      locationFallback: resolution.kind === 'fallback',
+    });
   }
 
   function handleClear(): void {
     setSelected(new Set());
-    setState({ status: 'idle' });
+    setSession(null);
   }
 
-  const resolvedStops =
-    state.status === 'success'
-      ? resolveOrderedStops(state.result, sites)
-      : [];
-  const previewPoints: PreviewPoint[] =
-    state.status === 'success'
-      ? [
-          {
-            key: 'start',
-            lat: TEST_START_POINT.lat,
-            lng: TEST_START_POINT.lng,
-            kind: 'start',
-            order: 0,
-          },
-          ...resolvedStops.map((stop, index) => ({
-            key: stop.slug,
-            lat: stop.lat,
-            lng: stop.lng,
-            kind: 'stop' as const,
-            order: index + 1,
-          })),
-        ]
-      : [];
+  // ─── Oturum aktif: tek harita + RouteNavigator paneli (map-3d-pwa) ───
+  if (session !== null) {
+    return (
+      <RouteBuilderSessionView
+        citySlug={citySlug}
+        lang={lang}
+        center={center}
+        zoom={zoom}
+        approximate={approximate}
+        cityMarkers={cityMarkers}
+        session={session}
+        onExit={() => setSession(null)}
+      />
+    );
+  }
 
+  // ─── Seçim aşaması: full-viewport harita + üstünde seçim sheet'i ───
   return (
-    <section aria-label={labels.title} className="route-builder">
-      <h2>{labels.title}</h2>
-      {sites.length === 0 ? (
-        <p>{labels.empty}</p>
-      ) : (
-        <>
-          <fieldset disabled={loading}>
-            <legend>{labels.transport}</legend>
-            {TRANSPORT_OPTIONS.map((option) => (
-              <label key={option.value}>
-                <input
-                  type="radio"
-                  name="transport"
-                  value={option.value}
-                  checked={transport === option.value}
-                  onChange={() => setTransport(option.value)}
-                />
-                {lang === 'en' ? option.labelEn : option.labelTr}
-              </label>
-            ))}
-          </fieldset>
+    <section
+      aria-label={labels.title}
+      className="route-builder-flow"
+      data-route-builder={citySlug}
+    >
+      <div className="route-builder-flow__map">
+        <MapView
+          citySlug={citySlug}
+          center={center}
+          zoom={zoom}
+          lang={lang}
+          markers={cityMarkers}
+          label={lang === 'en' ? 'City map' : 'Şehir haritası'}
+        />
+      </div>
 
-          <p className="route-builder__start">
-            <strong>{labels.startPoint}</strong>{' '}
-            ({TEST_START_POINT.lat.toFixed(5)}, {TEST_START_POINT.lng.toFixed(5)})
-            {' — '}
-            {labels.startPointNote}
-          </p>
+      <div className="route-builder-sheet">
+        <div className="route-builder-sheet__body">
+          <div className="route-builder route-builder--sheet">
+            <h2>{labels.title}</h2>
+            {sites.length === 0 ? (
+              <p>{labels.empty}</p>
+            ) : (
+              <>
+                <fieldset>
+                  <legend>{labels.transport}</legend>
+                  {TRANSPORT_OPTIONS.map((option) => (
+                    <label key={option.value}>
+                      <input
+                        type="radio"
+                        name="transport"
+                        value={option.value}
+                        checked={transport === option.value}
+                        onChange={() => setTransport(option.value)}
+                      />
+                      {lang === 'en' ? option.labelEn : option.labelTr}
+                    </label>
+                  ))}
+                </fieldset>
 
-          <fieldset disabled={loading}>
-            <legend>{labels.sitesLegend}</legend>
-            <ul>
-              {sites.map((site) => (
-                <li key={site.slug}>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={selected.has(site.slug)}
-                      disabled={
-                        !selected.has(site.slug) && selected.size >= MAX_STOPS
-                      }
-                      onChange={() => toggle(site.slug)}
-                    />
-                    {site.name}
-                  </label>
-                </li>
-              ))}
-            </ul>
-          </fieldset>
+                <p className="route-builder__privacy">
+                  {approximate ? labels.approximateNote : labels.privacyNote}
+                </p>
+                <p className="route-builder__start">{labels.gpsHint}</p>
 
-          <p aria-live="polite">{labels.selected(selected.size)}</p>
-          {validStops.length < MIN_STOPS ? (
-            <p className="route-builder__hint">{labels.minSelection}</p>
-          ) : null}
+                <fieldset>
+                  <legend>{labels.sitesLegend}</legend>
+                  <ul>
+                    {sites.map((site) => (
+                      <li key={site.slug}>
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={selected.has(site.slug)}
+                            disabled={
+                              !selected.has(site.slug) &&
+                              selected.size >= MAX_STOPS
+                            }
+                            onChange={() => toggle(site.slug)}
+                          />
+                          {site.name}
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                </fieldset>
 
-          <button
-            type="button"
-            disabled={!canSubmit}
-            onClick={() => {
-              void handleOptimize();
-            }}
-          >
-            {labels.optimize}
-          </button>
+                <p aria-live="polite">
+                  {locating ? labels.locating : labels.selected(selected.size)}
+                </p>
+                {validStops.length < MIN_STOPS ? (
+                  <p className="route-builder__hint">{labels.minSelection}</p>
+                ) : null}
 
-          {loading ? <p role="status">{labels.optimizing}</p> : null}
-
-          {state.status === 'error' ? (
-            <div className="route-builder__error">
-              <p role="alert">{state.message}</p>
-              <button
-                type="button"
-                disabled={!canSubmit}
-                onClick={() => {
-                  void handleOptimize();
-                }}
-              >
-                {labels.retry}
-              </button>
-            </div>
-          ) : null}
-
-          {state.status === 'success' ? (
-            <div className="route-builder__result">
-              <h3>{labels.resultTitle}</h3>
-              <p role="status">
-                {labels.resultSummary(
-                  resolvedStops.length,
-                  formatDistance(state.result.totalDistanceMeters),
-                  formatDuration(state.result.totalDurationMin, lang),
-                )}
-              </p>
-              <ol>
-                {resolvedStops.map((stop) => (
-                  <li key={stop.slug}>{stop.name}</li>
-                ))}
-              </ol>
-              <dl>
-                <dt>{labels.distance}</dt>
-                <dd>{formatDistance(state.result.totalDistanceMeters)}</dd>
-                <dt>{labels.duration}</dt>
-                <dd>{formatDuration(state.result.totalDurationMin, lang)}</dd>
-              </dl>
-              {previewPoints.length > 0 ? (
-                <RoutePreviewSvg
-                  points={previewPoints}
-                  ariaLabel={labels.previewAria(resolvedStops.length)}
-                />
-              ) : null}
-              <div className="route-builder__actions">
-                <button
-                  type="button"
-                  disabled={!canSubmit}
-                  onClick={() => {
-                    void handleOptimize();
-                  }}
-                >
-                  {labels.retry}
-                </button>
-                <button type="button" onClick={handleClear}>
-                  {labels.clear}
-                </button>
-              </div>
-            </div>
-          ) : null}
-        </>
-      )}
+                <div className="route-builder__actions">
+                  <button
+                    type="button"
+                    disabled={!canNavigate}
+                    onClick={() => {
+                      void handleNavigate();
+                    }}
+                  >
+                    {labels.navigate}
+                  </button>
+                  <button type="button" onClick={handleClear}>
+                    {labels.clear}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
     </section>
   );
 }
