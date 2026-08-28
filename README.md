@@ -269,11 +269,36 @@ Desteklenen roller arasında Super Admin, Content Admin, Editor, Translator, Spo
 
 - **Node.js** >= 20.0.0
 - **npm** (Node.js ile birlikte gelir)
-- **Veritabanı** (PostgreSQL veya uyumlu ilişkisel veritabanı)
-- **Mapbox public token** (harita görüntüleme için) — [mapbox.com](https://www.mapbox.com/) hesabı oluşturun
-- **Gerekli ortam değişkenleri** (aşağıya bakın)
+- **Veritabanı** (PostgreSQL önerilen)
+- **Mapbox public token** (harita görüntüleme için) — [mapbox.com](https://www.mapbox.com/) ücretsiz hesap
 
-### Kurulum (Adım Adım)
+---
+
+### ⚡ Hızlı Kurulum (Önerilen)
+
+Tek script ile ortamınızı hazırlayın:
+
+```bash
+# 1. Repoyu klonlayın
+git clone https://github.com/huseyineroglu-16/-znik-tarihi-rehberi.git
+cd -znik-tarihi-rehberi
+
+# 2. Kurulum scriptini çalıştırın
+bash scripts/setup-dev.sh
+```
+
+Script sırasıyla:
+1. `.env.local` oluşturur (`.env.example`'dan kopyalar)
+2. `CSRF_SECRET`, `TOTP_SECRET_ENCRYPTION_KEY` ve admin şifresini **otomatik üretir**
+3. `npm install` çalıştırır
+4. Prisma client'ı oluşturur
+5. Eksik değişkenleri (DB, Mapbox) ve nasıl alınacağını gösterir
+
+> **Mapbox token almak:** Script size nasıl alacağınızı adım adım gösterir. Haritasız da geliştirme yapabilirsiniz (rota sağlayıcı `local` olarak ayarlanır).
+
+---
+
+### Manuel Kurulum (Adım Adım)
 
 ```bash
 # 1. Repoyu klonlayın
@@ -282,7 +307,7 @@ git clone https://github.com/huseyineroglu-16/-znik-tarihi-rehberi.git
 # 2. Proje dizinine girin
 cd -znik-tarihi-rehberi
 
-# 3. Bağımlılıkları yükleyin (postinstall betiği Mapbox worker'larını da kopyalar)
+# 3. Bağımlılıkları yükleyin
 npm install
 ```
 
@@ -293,18 +318,24 @@ npm install
 ```bash
 # 4. Örnek .env dosyasını kopyalayıp doldurun
 cp .env.example .env.local
-
-# 5. .env.local dosyasını bir metin editörüyle açın ve gerekli alanları doldurun:
-#    - DATABASE_URL (veritabanı bağlantı adresi)
-#    - MAPBOX_SECRET_TOKEN (Mapbox sunucu token'ı)
-#    - NEXT_PUBLIC_MAPBOX_PUBLIC_TOKEN (Mapbox public token — client tarafı)
-#    - NEXT_PUBLIC_SITE_URL (örnek: http://localhost:3000)
-#    - NEXT_PUBLIC_DEFAULT_CITY_SLUG (örnek: iznik)
-#    - CSRF_SECRET ve TOTP_SECRET_ENCRYPTION_KEY (32 byte base64)
-#    - ADMIN_SEED_EMAIL / PASSWORD / NAME (ilk admin kullanıcısı için)
 ```
 
-> Tüm değişkenlerin açıklamaları `.env.example` dosyasında satır satır yazılıdır. Geliştirme ortamında çoğu değişken boş bırakıldığında varsayılan değerler kullanılır.
+5. `.env.local` dosyasında aşağıdaki değerleri **mutlaka doldurun**:
+
+| Değişken | Nereden alınır | Zorunlu mu? |
+|---|---|---|
+| `DATABASE_URL` | Kendi veritabanı adresiniz | ✅ Evet |
+| `NEXT_PUBLIC_MAPBOX_PUBLIC_TOKEN` | [Mapbox hesabı](https://account.mapbox.com/) → Access tokens | ✅ Evet (harita için) |
+| `MAPBOX_SECRET_TOKEN` | Mapbox hesabı → Secret token | ❌ Hayır (rota için) |
+| `CSRF_SECRET` | `openssl rand -base64 32` ile üretin | ✅ Evet |
+| `TOTP_SECRET_ENCRYPTION_KEY` | `openssl rand -base64 32` ile üretin | ✅ Evet |
+| `ADMIN_SEED_EMAIL` | Kendi e-postanız | ✅ Evet (seed için) |
+| `ADMIN_SEED_PASSWORD` | Güçlü bir şifre belirleyin | ✅ Evet (seed için) |
+
+> İpucu: `setup-dev.sh` scripti CSRF, TOTP ve admin şifresini otomatik üretir — manuel kurulumda da kullanabilirsiniz:
+> ```bash
+> bash scripts/setup-dev.sh   # .env.local varsa sadece sırları doldurur
+> ```
 
 ### Veritabanını Hazırlama
 
@@ -318,7 +349,7 @@ npx prisma generate
 # 8. Veritabanı migration'ını uygulayın
 npx prisma migrate dev
 
-# 9. (İsteğe bağlı) Seed verisi ekleyin (ilk admin kullanıcısı + örnek içerik)
+# 9. Seed verisi ekleyin (ilk admin kullanıcısı + örnek içerik)
 npm run db:seed
 ```
 
@@ -327,6 +358,9 @@ npm run db:seed
 ```bash
 # 10. Geliştirme sunucusunu başlatın (http://localhost:3000)
 npm run dev
+
+# 11. Admin paneline gidin: http://localhost:3000/admin
+#     Admin e-posta ve şifre ile giriş yapın (.env.local içinde)
 ```
 
 ### Diğer Komutlar
@@ -342,6 +376,7 @@ npm run dev
 | `npm run prisma:generate` | Prisma client kodunu üretir |
 | `npm run db:seed` | Seed verisini yükler |
 | `npx prisma studio` | Prisma Studio'yu açar (veritabanı görsel arayüzü) |
+| `bash scripts/setup-dev.sh` | Ortam kurulum scripti |
 
 ### Şifreler / Sırlar GitHub'a Gitmez — Güvence
 
@@ -350,15 +385,29 @@ Bu projede **hiçbir gerçek şifre, API anahtarı veya secret** GitHub reposito
 | Mekanizma | Açıklama |
 |---|---|
 | **`.gitignore`** | `.env`, `.env.*`, `*.log` ve diğer hassas desenler açıkça **git dışı** bırakılmıştır |
-| **`.env.example`** | Sadece **anahtar isimleri** içerir, tüm **değerler boştur** |
-| **GitHub taraması** | CI'da secret scanning çalışır, yanlışlıkla eklenen sırları tespit eder |
+| **`.env.example`** | Geliştirme için **güvenli varsayılanlar** içerir ama gerçek sırlar (DB şifresi, Mapbox key, CSRF, TOTP) **boştur** veya script tarafından anında üretilir |
+| **`setup-dev.sh`** | CSRF, TOTP ve admin şifresini **bilgisayarınızda** üretir — GitHub'a gitmez |
+| **GitHub secret scanning** | CI'da secret scanning çalışır, yanlışlıkla eklenen sırları tespit eder |
 | **Proje kuralı** | `spec.md §18.1` gereği sırların client bundle'a, log'a veya repoya girmesi **YASAK** |
 
-Test: Repoda `.env` dosyası arayın:
+**Test:** Repoda `.env` dosyası arayın:
 ```bash
 git ls-files --cached | grep '\.env$'
 # → hiçbir sonuç dönmemeli (sadece .env.example görünür)
 ```
+
+**.env.example'da neler var, neler yok?**
+
+| İçerik | Örnek | Güvenli mi? |
+|---|---|---|
+| Development varsayılanları | `APP_ENV=development`, `ROUTING_PROVIDER=local`, `ADMIN_SESSION_IDLE_MINUTES=120` | ✅ Evet, sır değil |
+| Public NEXT_PUBLIC_ değerler | `NEXT_PUBLIC_SITE_URL=http://localhost:3000` | ✅ Evet, client'a zaten gidiyor |
+| Rate limit/upload limit varsayılanları | Yorum satırında, kod içi varsayılan kullanılır | ✅ Evet |
+| **DATABASE_URL** | **Boş** — siz doldurun | ❌ Sır |
+| **MAPBOX_SECRET_TOKEN** | **Boş** — siz doldurun | ❌ Sır |
+| **NEXT_PUBLIC_MAPBOX_PUBLIC_TOKEN** | **Boş** — siz doldurun | ⚠️ Public ama sizin hesabınıza ait |
+| **CSRF_SECRET / TOTP_SECRET_ENCRYPTION_KEY** | **Boş** — script üretir | ❌ Sır |
+| **ADMIN_SEED_PASSWORD** | **Boş** — script üretir | ❌ Sır |
 
 ## Test ve Kalite
 
@@ -473,6 +522,15 @@ agy start
 ```
 
 Antigravity CLI `.agents/` dizinini otomatik keşfeder.
+
+> **İlk kurulumda** hem OpenCode hem Antigravity geliştiricileri aynı adımları izler:
+> ```bash
+> git clone https://github.com/huseyineroglu-16/-znik-tarihi-rehberi.git
+> cd -znik-tarihi-rehberi
+> bash scripts/setup-dev.sh    # .env.local, sırlar, npm install, Prisma
+> npm run dev
+> ```
+> Daha sonra geliştirmeye IDE'nizde devam edebilirsiniz.
 
 ### Skill ve Kural Güncelleme
 
