@@ -367,40 +367,65 @@ npm run dev
 
 ### Mobil / HTTPS ile Test (ngrok)
 
-Geliştirme sunucusunu **telefonunuzdan** veya **HTTPS üzerinden** test etmek için [ngrok](https://ngrok.com/) kullanabilirsiniz:
+Geliştirme sunucusunu **telefonunuzdan** veya **HTTPS üzerinden** test etmek için [ngrok](https://ngrok.com/) kullanabilirsiniz.
+
+#### 1. ngrok Hesabı ve Kurulum
 
 ```bash
-# 1. ngrok'u yükleyin (https://ngrok.com/download)
-#    veya: npm install -g ngrok
+# A — https://ngrok.com adresine gidin
+#     → Sağ üstten "Sign up" ile ücretsiz hesap oluşturun (Google ile de olur)
+#     → Giriş yapın → sol menüden "Your Authtoken" bölümüne gidin
+#     → Size özel auth token'ı kopyalayın (şuna benzer: 2nR9aBcD7eFgHiJkLmOpQrStUvWxYz)
 
-# 2. Bir terminalde geliştirme sunucusunu başlatın
+# B — ngrok'u bilgisayarınıza kurun:
+#     macOS: brew install ngrok
+#     Linux: curl -s https://ngrok-agent.s3.amazonaws.com/ngrok.asc | sudo tee /etc/apt/trusted.gpg.d/ngrok.asc
+#            echo "deb https://ngrok-agent.s3.amazonaws.com buster main" | sudo tee /etc/apt/sources.list.d/ngrok.list
+#            sudo apt update && sudo apt install ngrok
+#     Windows: https://ngrok.com/download → indir, çalıştır
+#     Veya npm ile: npm install -g ngrok
+
+# C — Auth token'ı ngrok'a tanıtın (ADIM A'daki token'ı kullanın):
+ngrok config add-authtoken 2nR9aBcD7eFgHiJkLmOpQrStUvWxYz
+#    Bunu her bilgisayarda bir kere yapmanız yeterli.
+```
+
+> **Ücretsiz ngrok limitleri:** 1 tünel, 40 dk/istek süre limiti, rastgele URL. Bunlar geliştirme testi için yeterlidir.
+
+#### 2. Sunucuyu Başlatma
+
+```bash
+# 1. Bir terminalde geliştirme sunucusunu başlatın
 npm run dev
 
-# 3. Başka bir terminalde ngrok'u açın
+# 2. Başka bir terminalde ngrok'u açın
 ngrok http 3000
 #    ↓ Ekranda şuna benzer bir URL göreceksiniz:
 #    Forwarding  https://abc123.ngrok-free.app -> http://localhost:3000
 ```
 
-**ÖNEMLİ — ngrok ile yapmanız gereken ek ayarlar:**
+#### 3. .env.local Ayarlarını Güncelleme
 
-| Ne yapmalı? | Neden? |
-|---|---|
-| **`.env.local`** içinde `NEXT_PUBLIC_SITE_URL`'i ngrok URL'sine güncelleyin | Next.js public URL'leri doğru üretsin |
-| **`.env.local`** içinde `API_ALLOWED_ORIGINS`'e ngrok URL'sini ekleyin | CORS engeli almayın |
-| `NEXT_PUBLIC_MAPBOX_PUBLIC_TOKEN` ekleyin | Harita görünsün |
+`.env.local` dosyasında aşağıdaki değişiklikleri yapın:
 
-Örnek `.env.local` değişiklikleri:
 ```bash
+# ngrok URL'ini buraya yazın (her ngrok açışınızda değişir!)
 NEXT_PUBLIC_SITE_URL=https://abc123.ngrok-free.app
+
+# CORS için ngrok URL'ini ekleyin (local de dursun)
 API_ALLOWED_ORIGINS=http://localhost:3000,https://abc123.ngrok-free.app
 ```
 
-> **Not:** ngrok ücretsiz sürümde her başlatışta farklı bir URL verir. Her seferinde `.env.local`'i güncelleyip sunucuyu **yeniden başlatmanız** gerekir (`Ctrl+C` + `npm run dev`).
->
-> **Alternatif:** [localhost.run](https://localhost.run/) (SSH tabanlı, ücretsiz) veya [bore](https://github.com/ekzhang/bore) (kendi sunucunuz) kullanabilirsiniz.
->
-> **İki geliştirici aynı anda ngrok kullanıyorsa:** Her biri kendi ngrok URL'sini alır, kendi `.env.local`'ini günceller — birbirinizi etkilemezsiniz.
+> ⚠️ **Her ngrok açışınızda URL değişir.** `.env.local`'i güncelledikten sonra sunucuyu **durdurup yeniden başlatın**: `Ctrl+C` → `npm run dev`
+
+#### 4. Telefondan Test
+
+1. Telefonunuzda **ngrok URL'sini** (https://abc123.ngrok-free.app) açın
+2. Aynı WiFi ağında olmanız gerekmez — ngrok her yerden erişim sağlar
+3. Admin paneli: https://abc123.ngrok-free.app/admin
+4. Admin e-posta ve şifre ile giriş yapın (`.env.local` içindeki bilgiler)
+
+> **İki geliştirici aynı anda ngrok kullanıyorsa:** Her biri kendi ngrok URL'sini alır, kendi `.env.local`'ini günceller — birbirinizi etkilemezsiniz. Sadece GitHub'daki kod ortak, her şey local'de izole.
 
 ### Diğer Komutlar
 
