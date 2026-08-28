@@ -295,6 +295,8 @@ Script sırasıyla:
 5. Eksik değişkenleri (DB, Mapbox) ve nasıl alınacağını gösterir
 
 > **Mapbox token almak:** Script size nasıl alacağınızı adım adım gösterir. Haritasız da geliştirme yapabilirsiniz (rota sağlayıcı `local` olarak ayarlanır).
+>
+> **Telefonda test için:** Aşağıdaki [Mobil / HTTPS ile Test (ngrok)](#mobil--https-ile-test-ngrok) bölümüne bakın.
 
 ---
 
@@ -362,6 +364,43 @@ npm run dev
 # 11. Admin paneline gidin: http://localhost:3000/admin
 #     Admin e-posta ve şifre ile giriş yapın (.env.local içinde)
 ```
+
+### Mobil / HTTPS ile Test (ngrok)
+
+Geliştirme sunucusunu **telefonunuzdan** veya **HTTPS üzerinden** test etmek için [ngrok](https://ngrok.com/) kullanabilirsiniz:
+
+```bash
+# 1. ngrok'u yükleyin (https://ngrok.com/download)
+#    veya: npm install -g ngrok
+
+# 2. Bir terminalde geliştirme sunucusunu başlatın
+npm run dev
+
+# 3. Başka bir terminalde ngrok'u açın
+ngrok http 3000
+#    ↓ Ekranda şuna benzer bir URL göreceksiniz:
+#    Forwarding  https://abc123.ngrok-free.app -> http://localhost:3000
+```
+
+**ÖNEMLİ — ngrok ile yapmanız gereken ek ayarlar:**
+
+| Ne yapmalı? | Neden? |
+|---|---|
+| **`.env.local`** içinde `NEXT_PUBLIC_SITE_URL`'i ngrok URL'sine güncelleyin | Next.js public URL'leri doğru üretsin |
+| **`.env.local`** içinde `API_ALLOWED_ORIGINS`'e ngrok URL'sini ekleyin | CORS engeli almayın |
+| `NEXT_PUBLIC_MAPBOX_PUBLIC_TOKEN` ekleyin | Harita görünsün |
+
+Örnek `.env.local` değişiklikleri:
+```bash
+NEXT_PUBLIC_SITE_URL=https://abc123.ngrok-free.app
+API_ALLOWED_ORIGINS=http://localhost:3000,https://abc123.ngrok-free.app
+```
+
+> **Not:** ngrok ücretsiz sürümde her başlatışta farklı bir URL verir. Her seferinde `.env.local`'i güncelleyip sunucuyu **yeniden başlatmanız** gerekir (`Ctrl+C` + `npm run dev`).
+>
+> **Alternatif:** [localhost.run](https://localhost.run/) (SSH tabanlı, ücretsiz) veya [bore](https://github.com/ekzhang/bore) (kendi sunucunuz) kullanabilirsiniz.
+>
+> **İki geliştirici aynı anda ngrok kullanıyorsa:** Her biri kendi ngrok URL'sini alır, kendi `.env.local`'ini günceller — birbirinizi etkilemezsiniz.
 
 ### Diğer Komutlar
 
