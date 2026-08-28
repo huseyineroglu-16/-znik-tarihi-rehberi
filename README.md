@@ -267,24 +267,98 @@ Desteklenen roller arasında Super Admin, Content Admin, Editor, Translator, Spo
 
 ### Gereksinimler
 
-- Node.js
-- npm
-- Projenin kullandığı veritabanı
-- Gerekli ortam değişkenleri
+- **Node.js** >= 20.0.0
+- **npm** (Node.js ile birlikte gelir)
+- **Veritabanı** (PostgreSQL veya uyumlu ilişkisel veritabanı)
+- **Mapbox public token** (harita görüntüleme için) — [mapbox.com](https://www.mapbox.com/) hesabı oluşturun
+- **Gerekli ortam değişkenleri** (aşağıya bakın)
 
-Secret ve gerçek kimlik bilgileri `.env` veya `.env.local` gibi dosyalarda tutulmalı; repository'ye gönderilmemelidir. Örnek değişkenler için `.env.example` kullanılabilir.
-
-### Kurulum
+### Kurulum (Adım Adım)
 
 ```bash
+# 1. Repoyu klonlayın
 git clone https://github.com/huseyineroglu-16/-znik-tarihi-rehberi.git
+
+# 2. Proje dizinine girin
 cd -znik-tarihi-rehberi
+
+# 3. Bağımlılıkları yükleyin (postinstall betiği Mapbox worker'larını da kopyalar)
 npm install
 ```
 
-Ardından `.env.example` dosyasını temel alarak yerel ortam değişkenlerini oluşturun.
+### Ortam Değişkenlerini Ayarlama
 
-Veritabanı hazırlığı ve proje komutları için repository'deki `package.json`, Prisma şeması ve `spec.md` dosyasını esas alın.
+**⚠️ ÖNEMLİ:** `.env` ve `.env.*` dosyaları `.gitignore` kapsamındadır ve GitHub'a **ASLA** yüklenmez. Gerçek şifreleriniz / token'larınız sadece sizin bilgisayarınızda kalır.
+
+```bash
+# 4. Örnek .env dosyasını kopyalayıp doldurun
+cp .env.example .env.local
+
+# 5. .env.local dosyasını bir metin editörüyle açın ve gerekli alanları doldurun:
+#    - DATABASE_URL (veritabanı bağlantı adresi)
+#    - MAPBOX_SECRET_TOKEN (Mapbox sunucu token'ı)
+#    - NEXT_PUBLIC_MAPBOX_PUBLIC_TOKEN (Mapbox public token — client tarafı)
+#    - NEXT_PUBLIC_SITE_URL (örnek: http://localhost:3000)
+#    - NEXT_PUBLIC_DEFAULT_CITY_SLUG (örnek: iznik)
+#    - CSRF_SECRET ve TOTP_SECRET_ENCRYPTION_KEY (32 byte base64)
+#    - ADMIN_SEED_EMAIL / PASSWORD / NAME (ilk admin kullanıcısı için)
+```
+
+> Tüm değişkenlerin açıklamaları `.env.example` dosyasında satır satır yazılıdır. Geliştirme ortamında çoğu değişken boş bırakıldığında varsayılan değerler kullanılır.
+
+### Veritabanını Hazırlama
+
+```bash
+# 6. Prisma şemasını doğrulayın
+npx prisma validate
+
+# 7. Prisma client kodunu oluşturun
+npx prisma generate
+
+# 8. Veritabanı migration'ını uygulayın
+npx prisma migrate dev
+
+# 9. (İsteğe bağlı) Seed verisi ekleyin (ilk admin kullanıcısı + örnek içerik)
+npm run db:seed
+```
+
+### Geliştirme Sunucusunu Başlatma
+
+```bash
+# 10. Geliştirme sunucusunu başlatın (http://localhost:3000)
+npm run dev
+```
+
+### Diğer Komutlar
+
+| Komut | Açıklama |
+|---|---|
+| `npm run dev` | Geliştirme sunucusunu başlatır (Next.js) |
+| `npm run build` | Production build oluşturur |
+| `npm run start` | Production sunucusunu başlatır |
+| `npm run test` | Tüm testleri çalıştırır (Vitest) |
+| `npm run typecheck` | TypeScript tip denetimi yapar |
+| `npm run prisma:validate` | Prisma şemasını doğrular |
+| `npm run prisma:generate` | Prisma client kodunu üretir |
+| `npm run db:seed` | Seed verisini yükler |
+| `npx prisma studio` | Prisma Studio'yu açar (veritabanı görsel arayüzü) |
+
+### Şifreler / Sırlar GitHub'a Gitmez — Güvence
+
+Bu projede **hiçbir gerçek şifre, API anahtarı veya secret** GitHub repository'sine yüklenmez. Bunu garanti eden mekanizmalar:
+
+| Mekanizma | Açıklama |
+|---|---|
+| **`.gitignore`** | `.env`, `.env.*`, `*.log` ve diğer hassas desenler açıkça **git dışı** bırakılmıştır |
+| **`.env.example`** | Sadece **anahtar isimleri** içerir, tüm **değerler boştur** |
+| **GitHub taraması** | CI'da secret scanning çalışır, yanlışlıkla eklenen sırları tespit eder |
+| **Proje kuralı** | `spec.md §18.1` gereği sırların client bundle'a, log'a veya repoya girmesi **YASAK** |
+
+Test: Repoda `.env` dosyası arayın:
+```bash
+git ls-files --cached | grep '\.env$'
+# → hiçbir sonuç dönmemeli (sadece .env.example görünür)
+```
 
 ## Test ve Kalite
 
@@ -363,7 +437,7 @@ Proje güvenlik odaklı geliştirme prensibini benimser. Yeni özelliklerin yaln
 
 ## Çift IDE ile Geliştirme (OpenCode + Antigravity)
 
-Bu proje hem **OpenCode** hem de **Google Antigravity** ile geliştirmeye uyumlu olacak şekilde yapılandırılmıştır.
+Bu proje hem **OpenCode** hem de **Google Antigravity** ile geliştirmeye uyumlu olacak şekilde yapılandırılmıştır. İki geliştirici farklı IDE'ler kullanarak aynı repo üzerinde çalışabilir.
 
 ### OpenCode Kullanan Geliştirici
 
@@ -383,17 +457,32 @@ Antigravity, ayarlarını `.agents/` dizininden okur:
 - **Kurallar:** `.agents/rules/*.md` (dosyalar `AGENTS.md` içeriğinden oluşturulmuştur)
 - **Skill'ler:** `.agents/skills/<name>/SKILL.md` (`.opencode/skills/` dizinine sembolik bağlantı)
 
-Antigravity kullanacak geliştiricinin yapması gerekenler:
-1. Repoyu klonlayın
-2. Projeyi Antigravity'de açın — `.agents/` dizini otomatik olarak tanınır
-3. Skill'ler ve kurallar hazırdır
+**Antigravity 2.0'da projeyi açmak için:**
+
+1. Antigravity 2.0'ı başlatın
+2. Sol kenar çubuğundaki **"New Project"** butonuna tıklayın (📁+ simgesi)
+3. Proje klasörünü seçin
+4. **Create** butonuna tıklayın
+5. Artık agent ile çalışabilirsiniz — `.agents/` dizini otomatik tanınır, skill'ler ve kurallar hazırdır
+
+**Antigravity CLI kullanan geliştirici için:**
+
+```bash
+cd İznik\ Tarihi\ Rehberi
+agy start
+```
+
+Antigravity CLI `.agents/` dizinini otomatik keşfeder.
 
 ### Skill ve Kural Güncelleme
 
 Yeni bir skill eklerken veya kuralı güncellerken:
 
-1. **OpenCode için:** `AGENTS.md` ve `.opencode/skills/<name>/SKILL.md` dosyasını güncelleyin
-2. **Antigravity için:** `.agents/rules/` altındaki ilgili `.md` dosyasını güncelleyin
-3. Skill'lerde sembolik bağlantılar otomatik çalışır — ayrıca `.agents/skills/` altında işlem yapmanız gerekmez
+1. **OpenCode (ana kaynak):** `AGENTS.md` ve `.opencode/skills/<name>/SKILL.md` dosyasını güncelleyin
+2. **Antigravity (kopya):** `.agents/rules/` altındaki ilgili `.md` dosyasını güncelleyin
+3. **Yeni skill eklerken** `.agents/skills/<name>/` sembolik bağlantısını da oluşturun:
+   ```bash
+   ln -s ../../.opencode/skills/<name> .agents/skills/<name>
+   ```
 
-`.opencode/` kanonik (ana) kaynaktır. `.agents/` içindeki sembolik bağlantılar burayı işaret eder.
+> `.opencode/` **kanonik (ana) kaynaktır.** `.agents/` içindeki sembolik bağlantılar burayı işaret eder. Skill içeriği değiştiğinde `.agents/skills/` altında işlem yapmanız gerekmez — sembolik bağlantı otomatik çalışır.
