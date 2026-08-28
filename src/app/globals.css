@@ -204,29 +204,40 @@ textarea {
   margin-left: auto;
 }
 
-/* ------------------------------------------------------- alt tab-bar'ı */
+/* ------------------------------------------------------- alt yüzen dock navigasyonu */
 .city-tabs {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: 0;
+  bottom: calc(4px + env(safe-area-inset-bottom));
   z-index: 40;
-  background: var(--c-glass);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
-  border-top: 1px solid var(--c-line);
-  padding-bottom: env(safe-area-inset-bottom);
+  background: transparent;
+  border: none;
+  padding: 0 var(--s-2);
+  pointer-events: none;
 }
 
 .city-tabs__list {
-  display: flex;
-  max-width: var(--content-max);
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  max-width: min(calc(100vw - var(--s-3) * 2), 480px);
   margin-inline: auto;
-  min-height: var(--tabbar-h);
+  list-style: none;
+  padding: 0;
+  pointer-events: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+
+.city-tabs__list::-webkit-scrollbar {
+  display: none;
 }
 
 .city-tabs__item {
-  flex: 1 1 0;
   min-width: 0;
   display: flex;
 }
@@ -238,25 +249,52 @@ textarea {
   align-items: center;
   justify-content: center;
   gap: 2px;
-  padding: var(--s-2) 2px;
+  min-height: 50px;
+  padding: 6px 4px;
   color: var(--c-ink-soft);
   text-decoration: none;
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.01em;
+  background: rgba(255, 253, 248, 0.88);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-float);
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  user-select: none;
+}
+
+.city-tabs__tab:hover,
+.city-tabs__tab:focus-visible {
+  background: rgba(255, 255, 255, 0.98);
+  color: var(--c-primary);
+  transform: translateY(-2px);
+  border-color: rgba(255, 255, 255, 0.9);
+}
+
+.city-tabs__tab:active {
+  transform: translateY(0);
 }
 
 .city-tabs__icon {
   font-size: 18px;
   line-height: 1;
+  transition: transform 0.15s ease;
 }
 
 .city-tabs__tab--active {
   color: var(--c-primary);
+  background: var(--c-surface);
+  border-color: var(--c-accent);
+  box-shadow: var(--shadow-card), 0 0 0 1px var(--c-accent);
+  font-weight: 700;
 }
 
 .city-tabs__tab--active .city-tabs__icon {
-  transform: translateY(-1px);
+  transform: scale(1.1);
 }
 
 .city-tabs__label {
@@ -264,6 +302,8 @@ textarea {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 10px;
+  line-height: 1.1;
 }
 
 /* ---------------------------------------------------------- kartlar/rail */
@@ -466,7 +506,7 @@ button.cta[disabled] {
   display: flex;
   align-items: center;
   gap: var(--s-3);
-  max-width: min(72vw, 420px);
+  max-width: min(56vw, 360px);
   padding: var(--s-2) var(--s-3);
   border-radius: var(--r-lg);
   background: var(--c-glass);
@@ -509,112 +549,169 @@ button.cta[disabled] {
   background: var(--c-surface);
 }
 
-/* Küçük yüzen hızlı eylemler (sağ üst) */
-.quick-actions {
+/* ------------------------------------------------ Sağ üst yüzen hızlı butonlar */
+.city-top-actions {
   position: fixed;
   top: calc(var(--s-3) + env(safe-area-inset-top));
   right: var(--s-3);
-  z-index: 20;
+  z-index: 30;
   display: flex;
-  gap: var(--s-2);
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
 }
 
-.quick-actions__btn {
+.city-top-actions__btn {
   display: inline-flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  width: 46px;
-  height: 46px;
-  border-radius: var(--r-md);
-  background: var(--c-glass);
+  gap: 5px;
+  padding: 6px 11px;
+  min-height: 36px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-primary-strong);
+  text-decoration: none;
+  background: rgba(255, 253, 248, 0.90);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: var(--r-pill);
   box-shadow: var(--shadow-float);
-  border: 1px solid rgba(255, 255, 255, 0.5);
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  user-select: none;
+}
+
+.city-top-actions__btn:hover,
+.city-top-actions__btn:focus-visible {
+  background: rgba(255, 255, 255, 0.98);
   color: var(--c-primary);
-  text-decoration: none;
-  font-size: 18px;
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-card);
 }
 
-.quick-actions__btn small {
-  font-size: 9px;
-  font-weight: 700;
+.city-top-actions__btn:active {
+  transform: translateY(0);
+}
+
+.city-top-actions__icon {
+  font-size: 13px;
   line-height: 1;
-  margin-top: 1px;
+  color: var(--c-accent);
 }
 
-/* Bottom sheet — JS'siz <details> tabanlı; summary = tutamaç (peek) */
-.sheet {
+.city-top-actions__label {
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .city-top-actions__btn {
+    padding: 5px 8px;
+    font-size: 11px;
+    gap: 3px;
+  }
+  .city-top-actions__icon {
+    font-size: 12px;
+  }
+}
+
+/* "Rota" overlay kartı (alttaki Rota butonunun hemen üzerinden açılan floating card) */
+.route-overlay-backdrop {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
-  z-index: 25;
-  width: 100%;
-  max-width: var(--content-max);
+  inset: 0;
+  z-index: 42;
+  background: rgba(11, 24, 32, 0.35);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+
+.route-overlay {
+  position: fixed;
+  bottom: calc(52px + var(--s-2) + env(safe-area-inset-bottom));
+  left: var(--s-3);
+  right: var(--s-3);
   margin-inline: auto;
-  padding-inline: var(--s-2);
-  background: var(--c-glass);
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  width: min(calc(100vw - var(--s-3) * 2), 480px);
+  max-height: min(70vh, calc(100dvh - 120px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  background: rgba(255, 253, 248, 0.94);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  border-radius: var(--r-lg);
   box-shadow: var(--shadow-float);
   overflow: hidden;
+  animation: routeOverlaySlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.sheet__handle {
-  position: relative;
-  display: block;
-  padding: var(--s-4) var(--s-4) var(--s-2);
-  cursor: pointer;
-  list-style: none;
-  user-select: none;
-  text-align: center;
+@keyframes routeOverlaySlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
-.sheet__handle::-webkit-details-marker {
+.route-overlay[hidden] {
   display: none;
 }
 
-.sheet__handle::before {
-  content: '';
-  position: absolute;
-  top: var(--s-2);
-  left: 50%;
-  transform: translateX(-50%);
-  width: 40px;
-  height: 4px;
-  border-radius: var(--r-pill);
-  background: var(--c-line);
+.route-overlay__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  padding: var(--s-3) var(--s-3) var(--s-1);
 }
 
-.sheet__grip {
-  display: block;
-  font-size: 13px;
+.route-overlay__title {
+  margin: 0;
+  font-size: 16px;
   font-weight: 700;
   color: var(--c-primary-strong);
 }
 
-.sheet__hint {
-  font-weight: 500;
-  color: var(--c-ink-soft);
-  font-size: 12px;
+.route-overlay__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--c-line);
+  background: var(--c-surface);
+  color: var(--c-ink);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s ease;
 }
 
-.sheet__body {
+.route-overlay__close:hover {
+  background: var(--c-bg);
+}
+
+.route-overlay__body {
   display: grid;
-  gap: var(--s-5);
-  padding: var(--s-3) var(--s-3) var(--s-5);
-  max-height: 62dvh;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-3);
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
 }
 
-/* Kapalıyken yalnız tutamaç görünür (details davranışı + güvence) */
-.sheet:not([open]) .sheet__body {
-  display: none;
+.route-overlay__footer {
+  padding: var(--s-3);
+  border-top: 1px solid var(--c-line);
+}
+
+.route-overlay__cta {
+  width: 100%;
 }
 
 /* ============================================================== HARİTA  */
@@ -717,22 +814,50 @@ button.cta[disabled] {
 .map-view__model-dot--c4 { background: #c25e3e; }
 .map-view__model-dot--c5 { background: #3e7fc2; }
 
-/* Pitch (eğim) göstergesi — sağ altta NavigationControl üstü */
-.map-pitch-indicator {
+/* Pusula butonu — NavigationControl (+/-) yerine; harita döndükçe ibre kuzeyi
+ * gösterir (harita dönüşüyle eşzamanlı, CSS transition YOK), tıklandığında
+ * haritayı kuzeye yönlendirir.
+ * CityNav'ın (alt dock) hemen üstünde, butonların alt kısmına değil üst tarafında.
+ * SVG ok (createElementNS — innerHTML YOK); transform rotate CSS değişkeninden.
+ */
+.map-compass-btn {
   position: absolute;
   right: var(--s-3);
-  bottom: 96px;
+  bottom: calc(52px + var(--s-3) * 2 + 8px + env(safe-area-inset-bottom));
   z-index: 10;
-  padding: 2px var(--s-2);
-  border-radius: var(--r-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 6px;
+  border-radius: var(--r-lg);
   background: var(--c-glass);
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
-  box-shadow: 0 1px 4px rgba(11, 31, 40, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: 0 2px 8px rgba(11, 31, 40, 0.2);
   color: var(--c-primary-strong);
-  font-size: 11px;
-  font-weight: 600;
-  pointer-events: none;
+  cursor: pointer;
+  transition: background 0.15s ease, box-shadow 0.15s ease;
+  user-select: none;
+}
+
+.map-compass-btn:hover {
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 4px 14px rgba(11, 31, 40, 0.28);
+}
+
+.map-compass-btn:active {
+  transform: scale(0.93);
+}
+
+.map-compass-btn svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* Transition YOK — harita dönüşüyle eşzamanlı, anlık döner */
+  transform: rotate(var(--compass-rotate, 0deg));
 }
 
 /* Pitch aktifken marker'lara hafif yükselme efekti (basit 3D hissi) */
@@ -767,6 +892,7 @@ button.cta[disabled] {
   color: var(--c-primary);
   font-size: 20px;
   cursor: pointer;
+  z-index: 4;
 }
 
 .map-marker--site {
@@ -784,10 +910,23 @@ button.cta[disabled] {
 .map-marker--model {
   background: var(--c-primary-strong);
   border-radius: var(--r-sm);
+  z-index: 4;
 }
 
 .map-marker--model[data-model-visibility='hidden'] {
   display: none;
+}
+
+.map-marker[data-marker-id="rn-start"] {
+  z-index: 7;
+}
+
+.map-marker[data-marker-id^="rn-stop-"] {
+  z-index: 6;
+}
+
+.map-marker[data-marker-id^="rn-stop-"] .map-marker__icon {
+  filter: drop-shadow(0 2px 5px rgba(14, 143, 150, 0.7));
 }
 
 .map-marker__icon {
@@ -825,26 +964,53 @@ button.cta[disabled] {
 
 /*
  * Kullanıcı konumu marker'ı (mapbox adapter; DOM textContent ile kurulur —
- * innerHTML yok, inline style yok). Nokta ::before ile çizilir; doğruluk
- * halkası ayrı sabit class'tır (adapter veriye dayalı stil yazmaz).
+ * innerHTML yok, inline style yok).
+ * Canlı mavi nabız halkası (pulsing blue radar halo), parlak beyaz kenarlıklı
+ * mavi nokta (#1a73e8 / #2979ff).
  */
+@keyframes map-user-pulse {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.85;
+  }
+  60% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+
 .map-user-location {
   position: relative;
-  width: 18px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.map-user-location__pulse {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(41, 121, 255, 0.45) 0%, rgba(26, 115, 232, 0.2) 50%, rgba(26, 115, 232, 0) 75%);
+  animation: map-user-pulse 2s cubic-bezier(0.2, 0.8, 0.4, 1) infinite;
   pointer-events: none;
 }
 
-.map-user-location::before {
-  content: '';
-  display: block;
-  width: 14px;
-  height: 14px;
-  margin: 2px;
+.map-user-location__dot {
+  position: relative;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
-  background: var(--c-accent);
-  border: 2px solid #ffffff;
-  box-shadow: 0 1px 5px rgba(11, 31, 40, 0.45);
+  background: #1a73e8;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 1px 5px rgba(11, 31, 40, 0.4), 0 0 8px rgba(41, 121, 255, 0.55);
+  z-index: 3;
 }
 
 .map-user-location--accuracy::after {
@@ -852,18 +1018,23 @@ button.cta[disabled] {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 44px;
-  height: 44px;
+  width: 52px;
+  height: 52px;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: rgba(14, 143, 150, 0.18);
-  border: 1px solid rgba(14, 143, 150, 0.4);
+  background: rgba(26, 115, 232, 0.12);
+  border: 1px solid rgba(26, 115, 232, 0.35);
+  pointer-events: none;
+  z-index: 1;
 }
 
 /*
- * Kullanıcı konumu yön oku (canlı navigasyon): adapter headingDeg'i 8
- * yöne kuantalar ve SABİT sınıf uygular — inline style YASAK (CSP §9.4).
- * Ok marker merkezinde döner (d0=K, d1=KD, d2=D, … d7=KB).
+ * Kullanıcı konumu yön göstergesi (canlı navigasyon):
+ * Google Maps tarzı öne doğru yönelen ışık huzmesi (beam) + navigasyon oku (pointer).
+ * Adapter headingDeg'i 8 yöne kuantalar ve SABİT sınıf uygular (inline style YASAK).
+ * Ok ve ışık konisi marker merkezinde döner (d0=K, d1=KD, d2=D, … d7=KB).
+ *
+ * Yön oku, Google Maps benzeri büyük ve belirgin bir ok (chevron) şeklidir.
  */
 .map-user-location__heading {
   position: absolute;
@@ -871,10 +1042,41 @@ button.cta[disabled] {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
-  line-height: 1;
-  color: #ffffff;
-  text-shadow: 0 1px 2px rgba(11, 31, 40, 0.8);
+  pointer-events: none;
+  z-index: 2;
+  transform-origin: center center;
+  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.map-user-location__beam {
+  position: absolute;
+  bottom: 50%;
+  left: 50%;
+  width: 60px;
+  height: 48px;
+  transform: translateX(-50%);
+  background: linear-gradient(to top, rgba(41, 121, 255, 0.45) 0%, rgba(26, 115, 232, 0.18) 50%, rgba(26, 115, 232, 0) 100%);
+  clip-path: polygon(50% 100%, 0% 0%, 100% 0%);
+  pointer-events: none;
+}
+
+/* Google Maps benzeri büyük yön oku (chevron) — okun ucu kullanıcının baktığı yönü gösterir */
+.map-user-location__pointer {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -70%);
+  width: 22px;
+  height: 26px;
+  pointer-events: none;
+  color: #1a73e8;
+}
+
+.map-user-location__pointer svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.35));
 }
 
 .map-user-location__heading--d0 { transform: rotate(0deg); }
@@ -1311,108 +1513,142 @@ details.details-card > p {
   white-space: nowrap;
 }
 
-/* Kompakt üst barda durum metni GÖRÜNÜR (gizli değil). */
-.route-navigator__live--visible {
-  position: static;
-  width: auto;
-  height: auto;
-  margin: 0;
-  clip: auto;
-  clip-path: none;
-  overflow: visible;
-  white-space: normal;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--c-primary-strong);
-}
-
-/* Bilgi paneli — alt sheet (tab-bar üstünde; city-home sheet deseni) */
-.route-navigator__panel {
+/* Kompakt yüzen HUD kapsülü — aktif tur: mini rozet + kalan mesafe + Durdur/Çık */
+.route-navigator__bar {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
-  z-index: 25;
-  width: 100%;
-  max-width: var(--content-max);
-  margin-inline: auto;
-  padding: var(--s-4) var(--s-4) var(--s-5);
-  background: var(--c-glass);
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  top: calc(var(--s-3) + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: auto;
+  max-width: min(calc(100vw - 32px), 380px);
+  padding: 6px 12px;
+  background: rgba(255, 253, 248, 0.92);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  border-radius: var(--r-pill);
   box-shadow: var(--shadow-float);
-  display: grid;
-  gap: var(--s-3);
-  max-height: 64dvh;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
+  pointer-events: auto;
+  animation: hud-float-in 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-@media (min-width: 768px) {
-  .route-navigator__panel {
-    border-radius: var(--r-lg);
-    bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + var(--s-2));
+@keyframes hud-float-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
   }
 }
 
-.route-navigator__panel h3 {
-  font-size: 15px;
-  color: var(--c-primary-strong);
+.route-navigator__hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  width: 100%;
 }
 
-/* Kompakt üst bar — aktif tur: durum + kalan mesafe + Durdur/Çık */
-.route-navigator__bar {
-  position: fixed;
-  top: calc(var(--appbar-h) + var(--s-3) + env(safe-area-inset-top));
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 25;
-  display: flex;
-  flex-wrap: wrap;
+.route-navigator__bar-metric {
+  display: inline-flex;
   align-items: center;
-  gap: var(--s-2) var(--s-3);
-  max-width: min(92vw, 560px);
-  padding: var(--s-2) var(--s-3);
-  background: var(--c-glass);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-float);
+  gap: 6px;
+  min-width: 0;
+}
+
+.route-navigator__bar-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: var(--c-accent);
+  box-shadow: 0 0 0 2px rgba(14, 143, 150, 0.25);
+  flex-shrink: 0;
 }
 
 .route-navigator__bar-distance {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--c-primary-strong);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
 }
 
 .route-navigator__bar-controls {
-  display: flex;
-  gap: var(--s-2);
-  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
 }
 
-.route-navigator__bar-controls button {
+.route-navigator__bar-controls button,
+.route-navigator__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: 1px solid var(--c-line);
   background: var(--c-primary);
   color: #ffffff;
   border-radius: var(--r-pill);
-  padding: 8px var(--s-3);
-  font-weight: 700;
-  font-size: 13px;
+  padding: 4px 10px;
+  min-height: 28px;
+  font-weight: 600;
+  font-size: 11px;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.12s ease, color 0.12s ease;
+  user-select: none;
+  white-space: nowrap;
 }
 
-.route-navigator__bar-controls .route-navigator__exit {
-  background: var(--c-surface);
+.route-navigator__bar-controls button:hover,
+.route-navigator__btn:hover {
+  transform: translateY(-1px);
+  background: var(--c-primary-strong);
+}
+
+.route-navigator__bar-controls button:active,
+.route-navigator__btn:active {
+  transform: translateY(0);
+}
+
+.route-navigator__bar-controls .route-navigator__exit,
+.route-navigator__btn--exit {
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--c-ink-soft);
+  border-color: rgba(0, 0, 0, 0.08);
+}
+
+.route-navigator__bar-controls .route-navigator__exit:hover,
+.route-navigator__btn--exit:hover {
+  background: #ffffff;
   color: var(--c-primary);
+}
+
+.route-navigator__bar .route-navigator__rerouting,
+.route-navigator__bar .route-navigator__reroute-error,
+.route-navigator__bar .route-navigator__gps-error {
+  font-size: 11px;
+  font-weight: 600;
+  margin: 0;
+  text-align: center;
+  line-height: 1.3;
 }
 
 .route-navigator__loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   color: var(--c-primary);
   font-weight: 600;
+  font-size: 14px;
+  padding: var(--s-4) var(--s-2);
+  margin: 0;
 }
 
 .route-navigator__error {
@@ -1425,81 +1661,268 @@ details.details-card > p {
 .route-navigator__gps-error,
 .route-navigator__reroute-error {
   color: var(--c-danger);
+  font-size: 13px;
+  margin: 0;
+  font-weight: 600;
+}
+
+/* Yüzen haritayı ortala (recenter) butonu — canlı navigasyon (spec §8.3) */
+.map-recenter-btn,
+.route-navigator__recenter {
+  position: fixed;
+  bottom: calc(56px + var(--s-3) * 2 + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 36;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 18px;
+  min-height: 38px;
+  background: rgba(255, 253, 248, 0.94);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: var(--r-pill);
+  box-shadow: 0 4px 18px rgba(17, 64, 79, 0.18), 0 1px 3px rgba(0, 0, 0, 0.08);
+  color: var(--c-primary-strong);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  animation: mapRecenterSlideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
+}
+
+.map-recenter-btn:hover,
+.route-navigator__recenter:hover {
+  background: #ffffff;
+  transform: translate(-50%, -2px);
+  box-shadow: 0 6px 22px rgba(17, 64, 79, 0.24), 0 2px 4px rgba(0, 0, 0, 0.1);
+  color: var(--c-primary);
+}
+
+.map-recenter-btn:active,
+.route-navigator__recenter:active {
+  transform: translate(-50%, 0);
+  box-shadow: 0 2px 8px rgba(17, 64, 79, 0.15);
+}
+
+@keyframes mapRecenterSlideUp {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+/* Önizleme / durduruldu: harita üzerinde yüzen alt bilgi kartı (floating card) */
+.route-navigator__panel {
+  position: fixed;
+  bottom: calc(52px + var(--s-3) * 2 + env(safe-area-inset-bottom));
+  left: var(--s-3);
+  right: var(--s-3);
+  margin-inline: auto;
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  width: min(calc(100vw - var(--s-3) * 2), 480px);
+  max-height: min(72vh, calc(100dvh - 120px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  padding: var(--s-3);
+  background: rgba(255, 253, 248, 0.94);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-float);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  animation: routeOverlaySlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (min-width: 768px) {
+  .route-navigator__panel {
+    bottom: calc(52px + var(--s-3) * 2 + env(safe-area-inset-bottom));
+    max-width: 480px;
+    border-radius: var(--r-lg);
+  }
 }
 
 .route-navigator__approximate,
 .route-navigator__privacy,
 .route-navigator__notice {
   margin: 0;
-  font-size: 13px;
-  color: var(--c-primary-strong);
-  background: var(--c-bg);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--c-ink-soft);
+  background: rgba(17, 64, 79, 0.04);
+  border: 1px solid var(--c-line);
   border-radius: var(--r-sm);
   padding: var(--s-2) var(--s-3);
 }
 
 .route-navigator__metrics {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: var(--s-2) var(--s-3);
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: var(--s-2);
   margin: 0;
+  padding: var(--s-2) var(--s-3);
+  background: rgba(17, 64, 79, 0.04);
+  border-radius: var(--r-md);
+  border: 1px solid var(--c-line);
 }
 
 .route-navigator__metrics dt {
-  font-size: 12px;
-  color: var(--c-primary-strong);
+  font-size: 11px;
+  color: var(--c-ink-soft);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
 .route-navigator__metrics dd {
-  margin: 0;
+  margin: 2px 0 0;
   font-size: 16px;
-  font-weight: 700;
+  font-weight: 800;
+  color: var(--c-primary-strong);
 }
 
 .route-navigator__controls {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   gap: var(--s-2);
 }
 
 .route-navigator__controls button {
-  border: 1px solid var(--c-line);
+  border: 1px solid transparent;
   background: var(--c-primary);
   color: #ffffff;
   border-radius: var(--r-pill);
-  padding: 8px var(--s-3);
+  padding: 10px var(--s-4);
   font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.route-navigator__controls > button:first-child,
+.route-navigator__btn--start {
+  flex: 1 1 auto;
+  text-align: center;
+}
+
+.route-navigator__controls button:hover {
+  background: var(--c-primary-strong);
+  transform: translateY(-1px);
+}
+
+.route-navigator__controls button:active {
+  transform: translateY(0);
+}
+
+.route-navigator__controls .route-navigator__exit,
+.route-navigator__controls .route-navigator__btn--exit {
+  flex: 0 0 auto;
+  background: rgba(255, 253, 248, 0.95);
+  color: var(--c-primary);
+  border: 1px solid var(--c-line);
+  font-weight: 600;
   font-size: 13px;
 }
 
-.route-navigator__controls .route-navigator__exit {
-  background: var(--c-surface);
-  color: var(--c-primary);
+.route-navigator__controls .route-navigator__exit:hover,
+.route-navigator__controls .route-navigator__btn--exit:hover {
+  background: #ffffff;
+  border-color: rgba(17, 64, 79, 0.3);
+  color: var(--c-primary-strong);
 }
 
 .route-navigator__rerouting {
   color: var(--c-primary);
   font-weight: 600;
+  font-size: 12px;
+  margin: 0;
+}
+
+.route-navigator__stops {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.route-navigator__stops h3 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--c-ink-soft);
 }
 
 .route-navigator__stops ol {
   margin: 0;
-  padding-left: 1.25rem;
-  display: grid;
-  gap: var(--s-1);
+  padding: 0;
+  list-style: none;
+  counter-reset: route-stop-counter;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.route-navigator__stop {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 6px 10px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--c-ink);
+  counter-increment: route-stop-counter;
+}
+
+.route-navigator__stop::before {
+  content: counter(route-stop-counter);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--r-pill);
+  background: var(--c-accent);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
 }
 
 .route-navigator__stop--passed {
-  color: var(--c-primary-strong);
-  opacity: 0.6;
+  background: rgba(246, 241, 231, 0.5);
+  color: var(--c-ink-soft);
+  opacity: 0.7;
+}
+
+.route-navigator__stop--passed::before {
+  background: var(--c-ink-soft);
 }
 
 .route-navigator__passed {
-  font-size: 12px;
-  font-weight: 700;
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--c-accent);
 }
 
 /* ================================================== ROTA OLUŞTURMA    */
@@ -1527,35 +1950,74 @@ details.details-card > p {
   background: #cfdfe2;
 }
 
-/* Seçim sheet'i — JS'siz sabit açık panel (form birincil içerik) */
+/* Seçim sheet'i — harita üstünde alttan açılan yüzen kart (floating card/sheet) */
 .route-builder-sheet {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
-  z-index: 25;
-  width: 100%;
-  max-width: var(--content-max);
+  bottom: calc(52px + var(--s-3) * 2 + env(safe-area-inset-bottom));
+  left: var(--s-3);
+  right: var(--s-3);
   margin-inline: auto;
-  padding-inline: var(--s-2);
-  background: var(--c-glass);
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  width: min(calc(100vw - var(--s-3) * 2), 480px);
+  max-height: min(72vh, calc(100dvh - 120px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  background: rgba(255, 253, 248, 0.94);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  border-radius: var(--r-lg);
   box-shadow: var(--shadow-float);
   overflow: hidden;
+  animation: routeOverlaySlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.route-builder-sheet__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  padding: var(--s-3) var(--s-3) var(--s-1);
+}
+
+.route-builder-sheet__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--c-primary-strong);
+}
+
+.route-builder-sheet__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--c-line);
+  background: var(--c-surface);
+  color: var(--c-ink);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s ease;
+  flex-shrink: 0;
+}
+
+.route-builder-sheet__close:hover {
+  background: var(--c-bg);
 }
 
 @media (min-width: 768px) {
   .route-builder-sheet {
+    bottom: calc(52px + var(--s-3) * 2 + env(safe-area-inset-bottom));
+    max-width: 480px;
     border-radius: var(--r-lg);
-    bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + var(--s-2));
   }
 }
 
 .route-builder-sheet__body {
-  max-height: 62dvh;
+  padding: var(--s-3);
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
 }
@@ -1565,7 +2027,7 @@ details.details-card > p {
   background: transparent;
   border: 0;
   box-shadow: none;
-  padding: var(--s-4) var(--s-3) var(--s-5);
+  padding: 0;
 }
 
 /* ============================================================ DURUM SAYF. */
@@ -1597,19 +2059,13 @@ details.details-card > p {
     flex-basis: 300px;
   }
 
-  .quick-actions {
-    /* desktop'ta da küçük kalır */
-    top: calc(var(--s-4) + env(safe-area-inset-top));
-    right: var(--s-4);
+  .route-overlay {
+    bottom: calc(60px + 4px + env(safe-area-inset-bottom));
+    max-width: 480px;
   }
 
   .city-home__header {
     left: var(--s-4);
     top: calc(var(--s-4) + env(safe-area-inset-top));
-  }
-
-  .sheet {
-    border-radius: var(--r-lg);
-    bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + var(--s-2));
   }
 }

@@ -1,7 +1,6 @@
 ---
 name: nextjs-security
 description: Next.js route, rendering, URL and browser security rules.
-compatibility: opencode
 ---
 
 - Admin routes require authentication; middleware/layout checks do not replace handler/server-action authorization.

@@ -146,6 +146,11 @@ export interface MapHandle {
    */
   onModelClick(handler: (model: MapModelPlacement) => void): Unsubscribe;
   /**
+   * MİNİMAL UI EXTENSION (map-3d-pwa, 2026-08): Harita kullanıcı tarafından
+   * sürüklendiğinde/kaydırıldığında/döndürüldüğünde tetiklenen kullanıcı etkileşimi dinleyicisi.
+   */
+  onUserInteraction?(handler: () => void): Unsubscribe;
+  /**
    * Rota çizgisi ekle/güncelle (id ile idempotent). Adapter RouteLineData'yı
    * doğrular (id pattern, ≥2 nokta) ve MapLibre eşlenebilir polyline olarak
    * render eder; veriye dayalı stil/HTML içermez.

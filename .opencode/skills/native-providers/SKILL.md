@@ -1,7 +1,6 @@
 ---
 name: native-providers
 description: Web-to-Capacitor portability and native security rules.
-compatibility: opencode
 ---
 
 Keep device capabilities behind providers/adapters:

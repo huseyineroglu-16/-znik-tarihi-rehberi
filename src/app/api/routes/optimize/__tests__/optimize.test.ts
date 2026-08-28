@@ -58,7 +58,7 @@ describe('POST /api/routes/optimize (spec §8.3, §8.5, §16.2)', () => {
     };
     expect(body.approximate).toBe(true); // yerel sağlayıcı = düz çizgi yaklaşık
     expect(body.orderedStopIds.sort()).toEqual(['ayasofya', 'nilufer-hatun', 'yesil-cami']);
-    expect(body.legs).toHaveLength(STOPS.length + 1); // start→1., 2 ara, son→end
+    expect(body.legs).toHaveLength(STOPS.length); // start→1., 2 ara (end yok → son durakta biter)
     expect(body.totalDistanceMeters).toBeGreaterThan(0);
     // Yerel sağlayıcı: her leg düz çizgi → 2 nokta geometry (uçlar).
     for (const leg of body.legs) {

@@ -1,7 +1,6 @@
 ---
 name: i18n-content-security
 description: Canonical security policy for multilingual content, language whitelists and translation field sanitization.
-compatibility: opencode
 ---
 
 Use for every multilingual entity/content change.

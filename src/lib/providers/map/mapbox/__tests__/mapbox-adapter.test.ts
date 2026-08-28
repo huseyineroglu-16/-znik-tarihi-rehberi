@@ -18,6 +18,7 @@ const { mapInstance, markerInstances, MapboxMarker, mapboxglMock, modelLayerHand
   const mapSources = new Map<string, unknown>();
 
   const mapInstance = {
+    _bearing: 0,
     _zoom: 14,
     _pitch: 0,
     on: vi.fn(),
@@ -26,6 +27,9 @@ const { mapInstance, markerInstances, MapboxMarker, mapboxglMock, modelLayerHand
     }),
     getZoom(): number {
       return mapInstance._zoom;
+    },
+    getBearing(): number {
+      return mapInstance._bearing;
     },
     getPitch(): number {
       return mapInstance._pitch;
@@ -49,6 +53,7 @@ const { mapInstance, markerInstances, MapboxMarker, mapboxglMock, modelLayerHand
     }),
     setLayoutProperty: vi.fn(),
     remove: vi.fn(),
+    easeTo: vi.fn(),
   };
 
   const MapboxMarker = vi.fn().mockImplementation(function ({
@@ -133,11 +138,15 @@ class FakeElement {
   listeners = new Map<string, Set<(event: unknown) => void>>();
   dataset: Record<string, string> = {};
   attributes = new Map<string, string>();
-  style: Record<string, string> = {};
+  cssProps = new Map<string, string>();
   parent: FakeElement | null = null;
 
   constructor(tagName: string) {
     this.tagName = tagName;
+  }
+
+  get style(): { setProperty: (prop: string, value: string) => void } {
+    return { setProperty: (prop, value) => this.cssProps.set(prop, value) };
   }
 
   setAttribute(name: string, value: string) {
@@ -218,6 +227,7 @@ class FakeElement {
 
 vi.stubGlobal('document', {
   createElement: (tagName: string) => new FakeElement(tagName),
+  createElementNS: (_ns: string, tagName: string) => new FakeElement(tagName),
 });
 
 import { createMapboxMapProvider } from '@/lib/providers/map/mapbox/mapbox-adapter';
@@ -479,15 +489,20 @@ describe('mapbox adapter (spec §11.1–11.2)', () => {
     handle.destroy();
   });
 
-  it('POZİTİF: NavigationControl (zoom+compass, visualizePitch) sağ alta eklenir', async () => {
+  it('POZİTİF: compass button DOM element\'i container\'a eklenir ve rotate event\'inde güncellenir', async () => {
     const provider = createMapboxMapProvider();
     const handle = await provider.createMap(CONTAINER, INIT);
-    expect(mapboxglMock.NavigationControl).toHaveBeenCalledWith({ visualizePitch: true });
-    expect(mapInstance.addControl).toHaveBeenCalledWith(expect.anything(), 'bottom-right');
+    const container = CONTAINER as unknown as FakeElement;
+    const compassBtn = container.children.find((c) =>
+      c.className.includes('map-compass-btn'),
+    );
+    expect(compassBtn).toBeDefined();
+    expect(compassBtn!.tagName).toBe('button');
+    expect(compassBtn!.className).toBe('map-compass-btn');
     handle.destroy();
   });
 
-  it('POZİTİF: pitch göstergesi kurulur, pitch event\'inde güncellenir, destroy\'da kaldırılır', async () => {
+  it('POZİTİF: pitch event\'inde map-canvas--pitched class\'ı güncellenir', async () => {
     const provider = createMapboxMapProvider();
     const handle = await provider.createMap(CONTAINER, { ...INIT, pitch: 30 });
     mapInstance._pitch = 30;
@@ -499,20 +514,13 @@ describe('mapbox adapter (spec §11.1–11.2)', () => {
     expect(pitchHandler).toBeDefined();
 
     const container = CONTAINER as unknown as FakeElement;
-    const indicator = container.children.find((c) =>
-      c.className.includes('map-pitch-indicator'),
-    );
-    expect(indicator).toBeDefined();
-
-    // İlk değer: applyPitchState kurulumda çalışır (mock pitch 0 idi).
-    expect(indicator!.textContent).toContain('0°');
-    // Pitch event'i → gösterge güncellenir + pitched class'ı eklenir.
+    // İlk durum: pitch 0 iken pitched class'ı YOK
+    expect(container.className).not.toContain('map-canvas--pitched');
+    // Pitch 30° → pitched class'ı eklenir
     pitchHandler!();
-    expect(indicator!.textContent).toContain('30°');
     expect(container.className).toContain('map-canvas--pitched');
 
     handle.destroy();
-    expect(container.children.includes(indicator!)).toBe(false);
   });
 
   it('model rozeti tıklaması → onModelClick aboneliğine placement iletilir', async () => {
@@ -826,5 +834,56 @@ describe('mapbox adapter (spec §11.1–11.2)', () => {
     expect(mapInstance.getSource('route-src:r2')).toBeUndefined();
     expect(userMarker!.removed).toBe(true);
     expect(mapInstance.remove).toHaveBeenCalled();
+  });
+
+  // ─── Kullanıcı etkileşimi (onUserInteraction) ───
+
+  it('POZİTİF: dragstart ve rotatestart onUserInteraction aboneliğini tetikler', async () => {
+    const provider = createMapboxMapProvider();
+    const handle = await provider.createMap(CONTAINER, INIT);
+
+    const dragHandler = mapInstance.on.mock.calls.find(
+      (call) => call[0] === 'dragstart',
+    )?.[1] as (() => void) | undefined;
+    const rotateHandler = mapInstance.on.mock.calls.find(
+      (call) => call[0] === 'rotatestart',
+    )?.[1] as (() => void) | undefined;
+
+    expect(dragHandler).toBeDefined();
+    expect(rotateHandler).toBeDefined();
+
+    let count = 0;
+    const unsubscribe = handle.onUserInteraction!(() => {
+      count++;
+    });
+
+    dragHandler!();
+    expect(count).toBe(1);
+
+    rotateHandler!();
+    expect(count).toBe(2);
+
+    unsubscribe();
+    dragHandler!();
+    rotateHandler!();
+    expect(count).toBe(2);
+
+    handle.destroy();
+  });
+
+  it('NEGATİF: onUserInteraction handler hatası haritayı çökertmez (fail-safe)', async () => {
+    const provider = createMapboxMapProvider();
+    const handle = await provider.createMap(CONTAINER, INIT);
+
+    const dragHandler = mapInstance.on.mock.calls.find(
+      (call) => call[0] === 'dragstart',
+    )?.[1] as (() => void) | undefined;
+
+    handle.onUserInteraction!(() => {
+      throw new Error('consumer error');
+    });
+
+    expect(() => dragHandler!()).not.toThrow();
+    handle.destroy();
   });
 });

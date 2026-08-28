@@ -484,6 +484,28 @@ describe('iki aşamalı akış — panel → kompakt bar geçişi (tek harita)',
     });
     expect(map.focusUserLocation).toBe(true);
     expect(map.userLocation).not.toBeNull();
+    expect(map.userLocation?.position).toEqual({ lat: 40.4395, lng: 29.7201 });
+  });
+
+  it('POZİTİF: canlı konum güncellemesi mapProps userLocation üzerine kesintisiz yansır', () => {
+    const map = buildNavigatorMapProps({
+      lang: 'en',
+      stops: STOPS,
+      state: readyState({
+        navigation: 'active',
+        gps: 'active',
+        userLocation: {
+          position: { lat: 40.4405, lng: 29.7215 },
+          accuracyMeters: 8,
+          headingDeg: 180,
+        },
+      }),
+    });
+    expect(map.userLocation).toEqual({
+      position: { lat: 40.4405, lng: 29.7215 },
+      accuracyMeters: 8,
+      headingDeg: 180,
+    });
   });
 });
 

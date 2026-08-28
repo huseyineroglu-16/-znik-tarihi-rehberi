@@ -1,7 +1,6 @@
 ---
 name: task-definition
 description: Creates measurable OpenCode tasks tied to spec.md.
-compatibility: opencode
 ---
 
 Every non-trivial task contains:

@@ -1,7 +1,6 @@
 ---
 name: auth-rbac
 description: Authentication, MFA, session and server-side RBAC rules.
-compatibility: opencode
 ---
 
 MUST:

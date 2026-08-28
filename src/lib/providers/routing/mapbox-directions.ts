@@ -433,11 +433,14 @@ export function createMapboxDirectionsRoutingProvider(): RoutingProvider {
         return position;
       });
 
-      // 2) Waypoints: start + sıralı duraklar + end (yerel çekirdeğin
-      //    varsayılan uç semantiğiyle birebir → legs = durak + 1).
+      // 2) Waypoints: start + sıralı duraklar (+ end yalnızca belirtilmişse).
+      //    Belirtilmemiş end = rota son optimize durağında biter (spurious leg YOK).
       const startPoint = input.start ?? stops[0]!.position;
-      const endPoint = input.end ?? stops[stops.length - 1]!.position;
-      const waypoints: LatLng[] = [startPoint, ...orderedPositions, endPoint];
+      const hasEnd = input.end !== undefined;
+      const endPoint = hasEnd ? input.end : null;
+      const waypoints: LatLng[] = hasEnd
+        ? [startPoint, ...orderedPositions, endPoint]
+        : [startPoint, ...orderedPositions];
 
       const profile = PROFILE_BY_TRANSPORT_MODE[transportMode];
       const timeoutMs = resolveTimeoutMs();

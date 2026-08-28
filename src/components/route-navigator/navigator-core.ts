@@ -156,7 +156,7 @@ export function parseOptimizeResponse(raw: unknown): ParsedOptimizeResponse | nu
   }
 
   const legs = record.legs;
-  if (!Array.isArray(legs) || legs.length !== ids.length + 1) return null;
+  if (!Array.isArray(legs) || legs.length !== ids.length) return null;
   const parsedLegs: {
     readonly distanceMeters: number;
     readonly durationMin: number;

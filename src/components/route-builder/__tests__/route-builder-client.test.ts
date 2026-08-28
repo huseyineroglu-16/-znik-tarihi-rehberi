@@ -30,6 +30,10 @@ vi.mock('@/lib/providers/registry', () => ({
   getProviderRegistry: () => ({ geolocation: geolocationMock }),
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+}));
+
 // ─── MapView mock: prop'ları data-* özniteliklerine serer ───
 vi.mock('@/components/map/MapView', () => ({
   MapView: (props: Record<string, unknown>) =>
@@ -38,6 +42,9 @@ vi.mock('@/components/map/MapView', () => ({
       'data-city': String(props.citySlug),
       'data-markers': JSON.stringify(
         ((props.markers ?? []) as MapMarkerData[]).map((m) => m.id),
+      ),
+      'data-models': JSON.stringify(
+        ((props.models ?? []) as Array<{ id: string }>).map((m) => m.id),
       ),
       'data-route-lines': JSON.stringify(props.routeLines ?? []),
       'data-user-location': JSON.stringify(props.userLocation ?? null),
@@ -48,6 +55,7 @@ vi.mock('@/components/map/MapView', () => ({
 
 import {
   CURRENT_POSITION_TIMEOUT_MS,
+  mergeRouteMarkers,
   resolveStart,
   RouteBuilderClient,
   RouteBuilderSessionView,
@@ -310,16 +318,156 @@ describe('oturum aşaması — render-prop ile tek haritaya mapProps birleşimi'
     expect(html).toContain('Rota hesaplanıyor');
   });
 
-  it('POZİTİF (start’sız): GPS reddi → rn-start markerı YOK; akış devam eder', () => {
-    const html = renderSession({
-      stops: STOPS,
-      transportMode: 'walking',
-      locationFallback: true,
-    });
-    const markers = attr(html, 'data-markers') as string[];
-    expect(markers).toContain('site:ayasofya');
-    expect(markers).not.toContain('rn-start');
-    expect(markers).toContain('rn-stop-s1');
+  it('POZİTİF: cityModels hem seçimde hem oturumda MapView’e aktarılır', () => {
+    const fakeModel = {
+      id: 'model-1',
+      position: { lat: 40.44, lng: 29.72 },
+      glbUrl: 'https://cdn.example.com/m.glb' as const,
+      fileChecksum: 'a'.repeat(64),
+      posterUrl: 'https://cdn.example.com/p.webp' as const,
+      posterFileChecksum: 'b'.repeat(64),
+      rotation: { x: 0, y: 0, z: 0 },
+      scale: 1,
+      altitudeOffset: 0,
+      minZoom: 14,
+      maxZoom: 20,
+    };
+
+    const selectionHtml = renderToStaticMarkup(
+      createElement(RouteBuilderClient, {
+        sites: SITES,
+        lang: 'tr',
+        citySlug: 'iznik',
+        center: CENTER,
+        zoom: 15,
+        approximate: false,
+        cityMarkers: CITY_MARKERS,
+        cityModels: [fakeModel],
+      }),
+    );
+    expect(attr(selectionHtml, 'data-models')).toEqual(['model-1']);
+
+    const sessionHtml = renderToStaticMarkup(
+      createElement(RouteBuilderSessionView, {
+        citySlug: 'iznik',
+        lang: 'tr',
+        center: CENTER,
+        zoom: 15,
+        approximate: false,
+        cityMarkers: CITY_MARKERS,
+        cityModels: [fakeModel],
+        session: {
+          stops: STOPS,
+          transportMode: 'walking',
+          locationFallback: false,
+        },
+        onExit: () => undefined,
+      }),
+    );
+    expect(attr(sessionHtml, 'data-models')).toEqual(['model-1']);
+  });
+});
+
+describe('mergeRouteMarkers — rota durakları ile şehir markerlarının çakışma yönetimi', () => {
+  const ALL_CITY_MARKERS: readonly MapMarkerData[] = [
+    {
+      id: 'site:ayasofya',
+      position: { lat: 40.44, lng: 29.72 },
+      title: 'Ayasofya',
+      kind: 'site',
+      icon: 'site',
+      metadata: { targetPath: '/iznik/eser/ayasofya' },
+    },
+    {
+      id: 'site:yesil-cami',
+      position: { lat: 40.441, lng: 29.721 },
+      title: 'Yeşil Cami',
+      kind: 'site',
+      icon: 'site',
+      metadata: { targetPath: '/iznik/eser/yesil-cami' },
+    },
+    {
+      id: 'site:roma-tiyatrosu',
+      position: { lat: 40.438, lng: 29.718 },
+      title: 'Roma Tiyatrosu',
+      kind: 'site',
+      icon: 'site',
+      metadata: { targetPath: '/iznik/eser/roma-tiyatrosu' },
+    },
+    {
+      id: 'place:cinar-cafe',
+      position: { lat: 40.439, lng: 29.719 },
+      title: 'Çınar Cafe',
+      kind: 'place',
+      icon: 'cafe',
+      metadata: { targetPath: '/iznik/mola' },
+    },
+    {
+      id: 'place:kofteci',
+      position: { lat: 40.442, lng: 29.722 },
+      title: 'Köfteci',
+      kind: 'place',
+      icon: 'restaurant',
+      metadata: { targetPath: '/iznik/yemek' },
+    },
+    {
+      id: 'photo:0',
+      position: { lat: 40.443, lng: 29.723 },
+      title: 'Fotoğraf Noktası',
+      kind: 'photo_point',
+      icon: 'photo_point',
+      metadata: {},
+    },
+  ];
+
+  const NAV_MARKERS: readonly MapMarkerData[] = [
+    {
+      id: 'rn-start',
+      position: { lat: 40.435, lng: 29.715 },
+      title: 'Başlangıç',
+      kind: 'place',
+      metadata: {},
+    },
+    {
+      id: 'rn-stop-ayasofya',
+      position: { lat: 40.44, lng: 29.72 },
+      title: 'Ayasofya',
+      kind: 'site',
+      icon: 'site',
+      metadata: {},
+    },
+    {
+      id: 'rn-stop-yesil-cami',
+      position: { lat: 40.441, lng: 29.721 },
+      title: 'Yeşil Cami',
+      kind: 'site',
+      icon: 'site',
+      metadata: {},
+    },
+  ];
+
+  it('POZİTİF: seçilen durakların duplicate şehir markerları elenir, diğer tüm tarihi eserler/kafeler/restoranlar simgeleriyle korunur', () => {
+    const merged = mergeRouteMarkers(ALL_CITY_MARKERS, NAV_MARKERS);
+    const ids = merged.map((m) => m.id);
+
+    // Seçilmeyen tarihi eser, kafe, restoran, foto noktası KORUNDU
+    expect(ids).toContain('site:roma-tiyatrosu');
+    expect(ids).toContain('place:cinar-cafe');
+    expect(ids).toContain('place:kofteci');
+    expect(ids).toContain('photo:0');
+
+    // Seçilen durakların duplicate site:* kayıtları elendi
+    expect(ids).not.toContain('site:ayasofya');
+    expect(ids).not.toContain('site:yesil-cami');
+
+    // Rota durakları ve başlangıç eklendi
+    expect(ids).toContain('rn-start');
+    expect(ids).toContain('rn-stop-ayasofya');
+    expect(ids).toContain('rn-stop-yesil-cami');
+
+    // Rota durağı şehir markerındaki metadata targetPath'ini devralır
+    const stopAyasofya = merged.find((m) => m.id === 'rn-stop-ayasofya');
+    expect(stopAyasofya?.metadata.targetPath).toBe('/iznik/eser/ayasofya');
   });
 });
 

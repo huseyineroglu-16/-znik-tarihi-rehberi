@@ -53,8 +53,8 @@ describe('optimizeStopOrder (spec §8.3)', () => {
 
     expect(result.orderedStopIds).toHaveLength(4);
     expect(new Set(result.orderedStopIds).size).toBe(4); // tüm duraklar bir kez
-    // legs: start→1., aradaki 3, son→end (end verilmedi → son durak)
-    expect(result.legs).toHaveLength(5);
+    // legs: start→1., 2., 3., son (end verilmedi → son durakta biter)
+    expect(result.legs).toHaveLength(4);
     const sum = result.legs.reduce((acc, leg) => acc + leg.distanceMeters, 0);
     expect(result.totalDistanceMeters).toBe(sum);
     // Yürüyüş hızıyla süre/mesafe oranı tutarlı

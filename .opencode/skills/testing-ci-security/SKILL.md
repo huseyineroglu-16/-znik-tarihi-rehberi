@@ -1,7 +1,6 @@
 ---
 name: testing-ci-security
 description: TDD-oriented verification and CI security checks.
-compatibility: opencode
 ---
 
 Prefer Red → Green → Refactor for new security-sensitive behavior.

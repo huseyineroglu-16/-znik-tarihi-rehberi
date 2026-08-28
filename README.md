@@ -360,3 +360,40 @@ Proje güvenlik odaklı geliştirme prensibini benimser. Yeni özelliklerin yaln
 ---
 
 **İznik 3D Rehber — İznik'in tarihî mirasını dijital, etkileşimli ve güvenli bir deneyime dönüştürme projesi.**
+
+## Çift IDE ile Geliştirme (OpenCode + Antigravity)
+
+Bu proje hem **OpenCode** hem de **Google Antigravity** ile geliştirmeye uyumlu olacak şekilde yapılandırılmıştır.
+
+### OpenCode Kullanan Geliştirici
+
+OpenCode, ayarlarını `.opencode/` dizininden okur:
+
+- **Ana kurallar:** `AGENTS.md` (proje kök dizininde)
+- **Skill'ler:** `.opencode/skills/<name>/SKILL.md`
+- **Ajan (agent) tanımları:** `.opencode/agents/<agent-name>.md`
+- **Yapılandırma:** `opencode.jsonc`
+
+Hiçbir ek kurulum gerekmez — repoyu klonlayın ve OpenCode ile açın.
+
+### Antigravity Kullanan Geliştirici
+
+Antigravity, ayarlarını `.agents/` dizininden okur:
+
+- **Kurallar:** `.agents/rules/*.md` (dosyalar `AGENTS.md` içeriğinden oluşturulmuştur)
+- **Skill'ler:** `.agents/skills/<name>/SKILL.md` (`.opencode/skills/` dizinine sembolik bağlantı)
+
+Antigravity kullanacak geliştiricinin yapması gerekenler:
+1. Repoyu klonlayın
+2. Projeyi Antigravity'de açın — `.agents/` dizini otomatik olarak tanınır
+3. Skill'ler ve kurallar hazırdır
+
+### Skill ve Kural Güncelleme
+
+Yeni bir skill eklerken veya kuralı güncellerken:
+
+1. **OpenCode için:** `AGENTS.md` ve `.opencode/skills/<name>/SKILL.md` dosyasını güncelleyin
+2. **Antigravity için:** `.agents/rules/` altındaki ilgili `.md` dosyasını güncelleyin
+3. Skill'lerde sembolik bağlantılar otomatik çalışır — ayrıca `.agents/skills/` altında işlem yapmanız gerekmez
+
+`.opencode/` kanonik (ana) kaynaktır. `.agents/` içindeki sembolik bağlantılar burayı işaret eder.

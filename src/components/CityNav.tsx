@@ -10,6 +10,12 @@ import { languageUrl } from '@/lib/seo/page-metadata';
  * href'ler yalnız server-side inşa edilen internal path'lerdir; `lang`
  * query parametresi whitelist'li dil değeridir (open redirect yüzeyi YOK).
  * İkonlar dekoratiftir (aria-hidden) — erişilebilir ad metin etiketidir.
+ *
+ * `routeTrigger` (opsiyonel; yalnız şehir ana sayfasında client sarmalayıcı
+ * tarafından verilir): "Rota" sekmesi `/rota` Link'i yerine BUTON olur ve
+ * harita üzerindeki rota overlay panelini açar/kapar (aria-expanded +
+ * aria-controls senkron). Diğer tüm sayfalarda prop verilmez → davranış
+ * değişmez (`/rota` Link'i).
  */
 
 type TabKey =
@@ -36,11 +42,19 @@ export function CityNav({
   lang,
   defaultLang,
   current,
+  routeTrigger,
+  onRouteClick,
 }: {
   citySlug: string;
   lang: LanguageCode;
   defaultLang: LanguageCode;
   current: TabKey;
+  routeTrigger?: {
+    readonly onClick: () => void;
+    readonly expanded?: boolean;
+    readonly controls?: string;
+  };
+  onRouteClick?: () => void;
 }) {
   const items: Array<{ key: TabKey; label: string; path: string }> = [
     { key: 'home', label: 'Şehir', path: `/${citySlug}` },
@@ -48,9 +62,9 @@ export function CityNav({
     { key: 'rota', label: 'Rota', path: `/${citySlug}/rota` },
     { key: 'yemek', label: 'Yemek', path: `/${citySlug}/yemek` },
     { key: 'mola', label: 'Mola', path: `/${citySlug}/mola` },
-    { key: 'koleksiyon', label: 'Koleksiyon', path: `/${citySlug}/koleksiyon` },
-    { key: 'indir', label: 'İndir', path: `/${citySlug}/indir` },
   ];
+
+  const handleRouteClick = onRouteClick ?? routeTrigger?.onClick;
 
   return (
     <nav className="city-tabs" aria-label="Şehir içi gezinme">
@@ -58,6 +72,9 @@ export function CityNav({
         {items.map((item) => {
           const href = languageUrl(item.path, lang, defaultLang);
           const active = item.key === current;
+          // "Rota" sekmesi: onRouteClick veya routeTrigger verilmişse overlay BUTONU
+          // (sayfa değişmez); aksi halde /rota Link'i (diğer tüm sayfalar).
+          const isRouteButton = item.key === 'rota' && Boolean(handleRouteClick);
           const inner = (
             <>
               <span className="city-tabs__icon" aria-hidden="true">
@@ -75,6 +92,16 @@ export function CityNav({
                 >
                   {inner}
                 </span>
+              ) : isRouteButton ? (
+                <button
+                  type="button"
+                  className="city-tabs__tab"
+                  aria-expanded={routeTrigger?.expanded}
+                  aria-controls={routeTrigger?.controls}
+                  onClick={handleRouteClick}
+                >
+                  {inner}
+                </button>
               ) : (
                 <Link className="city-tabs__tab" href={href}>
                   {inner}

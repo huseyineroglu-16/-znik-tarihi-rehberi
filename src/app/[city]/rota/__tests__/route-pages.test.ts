@@ -14,6 +14,10 @@ vi.mock('@/lib/db/prisma', () => ({
   },
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+}));
+
 import { prisma } from '@/lib/db/prisma';
 import RoutesPage, {
   generateMetadata as routesMetadata,
@@ -265,6 +269,13 @@ describe('/{city}/rota/olustur — rota oluşturma (T8: seçim → RouteNavigato
   it('seçim ekranı: full-viewport harita + sheet; GPS ipucu + Mapbox gizlilik notu (default provider)', async () => {
     // ROUTING_PROVIDER verilmez → default mapbox-directions (ADR-0010)
     const html = await render(RouteCreatePage(pageProps({ city: 'iznik' })));
+    // AppBar üst çubuğu kaldırıldı (harita tam ekran arkada)
+    expect(html).not.toContain('app-bar');
+    expect(html).not.toContain('app-bar__back');
+    // Sağ üstteki Koleksiyon ve İndir butonları kaldırıldı (temiz navigasyon alanı)
+    expect(html).not.toContain('city-top-actions');
+    expect(html).not.toContain('href="/iznik/koleksiyon"');
+    expect(html).not.toContain('href="/iznik/indir"');
     // Tek haritalı akış düzeni (city-home deseni)
     expect(html).toContain('route-builder-flow');
     expect(html).toContain('route-builder-sheet');

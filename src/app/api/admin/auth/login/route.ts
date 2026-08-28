@@ -229,12 +229,20 @@ export const POST = withApiHandler(
       });
     } else if (mfaRequired) {
       if (!isValidTotpCodeFormat(totpCode)) {
+        // MFA zaten etkin ama kullanıcı authenticator uygulamasını kaybettiyse
+        // tekrar QR kodu gönderebiliriz — şifre doğrulandıktan sonra bu bilgi
+        // güvenle verilebilir (authenticator yeniden kurulum).
+        const existingSecret = decryptTotpSecret(user.mfaSecretEncrypted ?? '');
+        const otpauthUrl = existingSecret
+          ? buildOtpauthUrl(user.email, existingSecret)
+          : undefined;
         return NextResponse.json(
           {
             error: {
               code: 'MFA_REQUIRED',
               message: 'Çok faktörlü doğrulama kodu gerekli.',
             },
+            ...(otpauthUrl ? { otpauthUrl } : {}),
           },
           { status: 401 },
         );

@@ -1,7 +1,6 @@
 ---
 name: qa-acceptance
 description: Positive and negative feature acceptance testing.
-compatibility: opencode
 ---
 
 Every relevant feature gets explicit tests with ID, preconditions, steps, expected result and security relevance.

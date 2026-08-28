@@ -167,19 +167,21 @@ export function optimizeStopOrder(input: OptimizeStopsInput): OptimizedRoute {
 
   const speedKmh = TRANSPORT_SPEED_KMH[transportMode];
   const startPoint = input.start ?? stops[0]!.position;
-  const endPoint = input.end ?? stops[stops.length - 1]!.position;
+  const hasEnd = input.end !== undefined;
+  const endPoint = hasEnd ? input.end : null;
 
-  // Nokta uzayı: [duraklar..., startPoint, endPoint] — index'ler:
-  // stop i → i; start → n; end → n+1.
+  // Nokta uzayı: [duraklar..., startPoint, (?endPoint)]
+  // stop i → i; start → n.
   const n = stops.length;
   const points: LatLng[] = stops.map((s) => s.position);
-  points.push(startPoint, endPoint);
+  points.push(startPoint);
+  if (hasEnd) points.push(endPoint!);
 
   const nn = nearestNeighborOrder(stops, startPoint);
-  const optimized = twoOpt(points, nn, input.start !== undefined, input.end !== undefined);
+  const optimized = twoOpt(points, nn, input.start !== undefined, hasEnd);
 
-  // Yol: start → duraklar (optimize sıra) → end
-  const pathIndexes: number[] = [n, ...optimized, n + 1];
+  // Yol: start → duraklar (optimize sıra) → (?end)
+  const pathIndexes: number[] = hasEnd ? [n, ...optimized, n + 1] : [n, ...optimized];
 
   const legs: RouteLeg[] = [];
   let totalDistanceMeters = 0;

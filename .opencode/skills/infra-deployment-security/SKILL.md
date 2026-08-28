@@ -1,7 +1,6 @@
 ---
 name: infra-deployment-security
 description: Secrets, environments, database, storage/CDN, network, container and deployment security.
-compatibility: opencode
 ---
 
 Use for spec.md §18 and deployment/release infrastructure changes.

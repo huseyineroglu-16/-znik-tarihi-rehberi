@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { QRCodeSVG } from 'qrcode.react';
 import styles from '@/components/admin/admin.module.css';
 
 /**
@@ -12,7 +13,21 @@ import styles from '@/components/admin/admin.module.css';
  * CSRF token'ı double-submit cookie'den okunur (src/lib/auth/csrf.ts).
  * Stil YALNIZCA CSS Module'den (admin.module.css) — inline style/script
  * YOKTUR (nonce'lu strict CSP görev kısıtı).
+ *
+ * MFA sıfırlama: eğer authenticator uygulaması kaybolduysa, e-posta + parola
+ * ile MFA'yı sıfırlayıp yeniden kurabilirsiniz.
  */
+
+/** otpauth:// URL'den secret base32 değerini çıkarır. */
+function extractSecret(otpauthUrl: string): string | null {
+  try {
+    const u = new URL(otpauthUrl);
+    return u.searchParams.get('secret');
+  } catch {
+    return null;
+  }
+}
+
 export default function AdminLoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState('');
@@ -22,6 +37,12 @@ export default function AdminLoginPage() {
   const [setupUrl, setSetupUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [resetting, setResetting] = useState(false);
+
+  const secretKey = useMemo(
+    () => (setupUrl ? extractSecret(setupUrl) : null),
+    [setupUrl],
+  );
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -49,6 +70,8 @@ export default function AdminLoginPage() {
         .error;
       if (err?.code === 'MFA_REQUIRED') {
         setNeedsTotp(true);
+        const otpauthUrl = (data as { otpauthUrl?: string }).otpauthUrl;
+        if (otpauthUrl) setSetupUrl(otpauthUrl);
         setError(err.message ?? 'Çok faktörlü doğrulama kodu gerekli.');
       } else if (err?.code === 'MFA_SETUP_REQUIRED') {
         setNeedsTotp(true);
@@ -59,10 +82,40 @@ export default function AdminLoginPage() {
       } else {
         setError(err?.message ?? 'Giriş başarısız.');
       }
-    } catch {
-      setError('Giriş yapılamadı.');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Giriş yapılamadı.');
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleResetMfa() {
+    if (!email || !password) {
+      setError('MFA sıfırlamak için e-posta ve parolanızı girin.');
+      return;
+    }
+    setError(null);
+    setResetting(true);
+    try {
+      const response = await fetch('/api/admin/auth/reset-mfa', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+      if (response.ok) {
+        setNeedsTotp(false);
+        setSetupUrl(null);
+        setTotpCode('');
+        setError('MFA sıfırlandı! Şimdi tekrar giriş yapın, size yeni bir QR kod gösterilecek.');
+      } else {
+        const data: unknown = await response.json();
+        const msg = (data as { error?: { message?: string } })?.error?.message ?? 'MFA sıfırlanamadı.';
+        setError(msg);
+      }
+    } catch {
+      setError('MFA sıfırlanamadı. Sunucu hatası.');
+    } finally {
+      setResetting(false);
     }
   }
 
@@ -122,10 +175,25 @@ export default function AdminLoginPage() {
             </div>
           ) : null}
           {setupUrl ? (
-            <p className={styles.loginSetup}>
-              Authenticator uygulamanıza bu bağlantıyı ekleyin:
-              <code className={styles.codeBlock}>{setupUrl}</code>
-            </p>
+            <div className={styles.loginSetup}>
+              <p>Authenticator uygulamanıza eklemek için QR kodu taratın:</p>
+              <div className={styles.qrWrapper}>
+                <QRCodeSVG
+                  value={setupUrl}
+                  size={180}
+                  level="M"
+                  fgColor="#1a202c"
+                />
+              </div>
+              {secretKey ? (
+                <>
+                  <p className={styles.loginSetupAlt}>
+                    QR kod taranamazsa, anahtarı elle girin:
+                  </p>
+                  <code className={styles.codeBlock}>{secretKey}</code>
+                </>
+              ) : null}
+            </div>
           ) : null}
           {error ? (
             <p role="alert" className={styles.errorAlert}>
@@ -136,6 +204,17 @@ export default function AdminLoginPage() {
             {busy ? 'Gönderiliyor…' : 'Giriş Yap'}
           </button>
         </form>
+
+        <hr className={styles.loginDivider} />
+
+        <button
+          type="button"
+          className={styles.resetMfaBtn}
+          onClick={handleResetMfa}
+          disabled={resetting}
+        >
+          {resetting ? 'Sıfırlanıyor…' : 'MFA / Google Authenticator sıfırla (QR yeniden gösterilecek)'}
+        </button>
       </div>
     </section>
   );

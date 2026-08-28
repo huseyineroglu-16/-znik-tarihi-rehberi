@@ -1,7 +1,6 @@
 ---
 name: project-security-rules
 description: Mandatory project-wide security invariants from spec.md.
-compatibility: opencode
 ---
 
 # Project Security Rules

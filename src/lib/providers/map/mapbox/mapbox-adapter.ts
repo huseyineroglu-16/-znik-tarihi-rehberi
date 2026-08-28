@@ -27,6 +27,10 @@ import {
   type ProceduralCubeLayerHandle,
 } from './procedural-cube-layer';
 
+/** Kullanıcı kuzeyi — dönen pusula ibresi için 2° eşik (1° titreşim koruması). */
+const NORTH_BEARING_THRESHOLD_DEG = 2;
+
+
 /**
  * Mapbox GL JS MapProvider adapter'ı (spec §11.1–11.2, §15.2).
  *
@@ -249,14 +253,62 @@ export function createMapboxMapProvider(): MapProvider {
             }
           : {}),
         attributionControl: true,
+});
+
+      // Pusula butonu (sağ alt) — harita döndükçe ibre kuzeyi gösterir;
+      // tıklandığında haritayı kuzeye döndürür. SVG createElementNS ile
+      // kurulur (innerHTML YOK).
+      const compassBtn = document.createElement('button');
+      compassBtn.className = 'map-compass-btn';
+      compassBtn.setAttribute('type', 'button');
+      compassBtn.setAttribute('aria-label', 'Haritayı kuzeye yönlendir');
+      compassBtn.title = 'Kuzey';
+      const compassSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      compassSvg.setAttribute('viewBox', '0 0 48 48');
+      compassSvg.setAttribute('aria-hidden', 'true');
+      // Dış halka (ince gri çember)
+      const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      circle.setAttribute('cx', '24');
+      circle.setAttribute('cy', '24');
+      circle.setAttribute('r', '21');
+      circle.setAttribute('fill', 'none');
+      circle.setAttribute('stroke', 'currentColor');
+      circle.setAttribute('stroke-width', '1.5');
+      circle.setAttribute('opacity', '0.35');
+      compassSvg.appendChild(circle);
+      // Kuzey ok (kırmızı üçgen) — always geometrically points north
+      const northArrow = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+      northArrow.setAttribute('points', '24,5 18,20 30,20');
+      northArrow.setAttribute('fill', '#e53935');
+      compassSvg.appendChild(northArrow);
+      // Güney ok (gri üçgen)
+      const southArrow = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+      southArrow.setAttribute('points', '24,43 18,28 30,28');
+      southArrow.setAttribute('fill', '#78848a');
+      compassSvg.appendChild(southArrow);
+      // Merkez nokta
+      const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      dot.setAttribute('cx', '24');
+      dot.setAttribute('cy', '24');
+      dot.setAttribute('r', '2.5');
+      dot.setAttribute('fill', 'currentColor');
+      compassSvg.appendChild(dot);
+      compassBtn.appendChild(compassSvg);
+
+      container.appendChild(compassBtn);
+      compassBtn.addEventListener('click', () => {
+        map.easeTo({ bearing: 0, pitch: 0, duration: 300 });
       });
 
-      // Zoom + pusula kontrolü (sağ alt). visualizePitch: pusula ibresi
-      // pitch'i gösterir ve sürükleyerek pitch değiştirilebilir.
-      map.addControl(
-        new mapboxgl.NavigationControl({ visualizePitch: true }),
-        'bottom-right',
-      );
+      // Harita döndükçe pusula ibresini kuzey yönünde sabit tut:
+      // harita bearing'i arttıkça pusula ters yönde döner (ibre kuzeyi göstersin).
+      function updateCompass(): void {
+        const bearing = map.getBearing();
+        compassBtn.style.setProperty('--compass-rotate', `${-bearing}deg`);
+      }
+      map.on('rotate', updateCompass);
+      map.on('moveend', updateCompass);
+      updateCompass();
 
       // Tile/style hataları uygulamayı çökertmesin (konsola düşer).
       map.on('error', (err) => {
@@ -272,25 +324,28 @@ export function createMapboxMapProvider(): MapProvider {
       const mapClickHandlers = new Set<(detail: MapClickDetail) => void>();
       const markerClickHandlers = new Set<(marker: MapMarkerData) => void>();
       const modelClickHandlers = new Set<(model: MapModelPlacement) => void>();
+      const userInteractionHandlers = new Set<() => void>();
       let destroyed = false;
+
+      function triggerUserInteraction(): void {
+        for (const handler of userInteractionHandlers) {
+          try {
+            handler();
+          } catch {
+            // Callback hataları haritayı düşürmez (fail-safe).
+          }
+        }
+      }
+      map.on('dragstart', triggerUserInteraction);
+      map.on('rotatestart', triggerUserInteraction);
 
       function assertAlive(): void {
         if (destroyed) throw new Error('mapbox: map handle destroyed');
       }
 
-      // ─── Pitch göstergesi (sağ alt, NavigationControl üstü) ───
-      // Adapter-üretimi DOM: textContent ile kurulur (innerHTML YOK);
-      // görünüm globals.css `.map-pitch-indicator` (inline style YASAK).
-      const pitchIndicator = document.createElement('div');
-      pitchIndicator.className = 'map-pitch-indicator';
-      pitchIndicator.setAttribute('role', 'status');
-      pitchIndicator.setAttribute('aria-live', 'off');
-      container.appendChild(pitchIndicator);
-
+      // Pitch efekti: marker'lara hafif yükselme (eğim 10° üstünde).
       function applyPitchState(): void {
         const pitch = Math.round(map.getPitch());
-        pitchIndicator.textContent = `${pitch}°`;
-        // Pitch aktifken marker'lara hafif yükselme efekti (CSS class'ı).
         container.classList.toggle('map-canvas--pitched', pitch > 10);
       }
       map.on('pitch', applyPitchState);
@@ -529,6 +584,11 @@ export function createMapboxMapProvider(): MapProvider {
           return () => modelClickHandlers.delete(handler);
         },
 
+        onUserInteraction(handler: () => void): Unsubscribe {
+          userInteractionHandlers.add(handler);
+          return () => userInteractionHandlers.delete(handler);
+        },
+
         addRouteLine(line: RouteLineData): void {
           assertAlive();
           if (!isValidRouteLine(line)) {
@@ -618,6 +678,17 @@ export function createMapboxMapProvider(): MapProvider {
             element.className = 'map-user-location';
             element.setAttribute('role', 'status');
             element.setAttribute('aria-label', 'Konumunuz');
+
+            const pulse = document.createElement('div');
+            pulse.className = 'map-user-location__pulse';
+            pulse.setAttribute('aria-hidden', 'true');
+            element.appendChild(pulse);
+
+            const dot = document.createElement('div');
+            dot.className = 'map-user-location__dot';
+            dot.setAttribute('aria-hidden', 'true');
+            element.appendChild(dot);
+
             userLocationMarker = new mapboxgl.Marker({ element })
               .setLngLat([position.lng, position.lat])
               .addTo(map);
@@ -652,7 +723,30 @@ export function createMapboxMapProvider(): MapProvider {
               const heading = document.createElement('div');
               heading.className = 'map-user-location__heading';
               heading.setAttribute('aria-hidden', 'true');
-              heading.textContent = '▲';
+
+              const beam = document.createElement('div');
+              beam.className = 'map-user-location__beam';
+              beam.setAttribute('aria-hidden', 'true');
+              heading.appendChild(beam);
+
+              const pointer = document.createElement('div');
+              pointer.className = 'map-user-location__pointer';
+              pointer.setAttribute('aria-hidden', 'true');
+              // Google Maps benzeri yukarı bakan chevron ok (SVG namespace ile — innerHTML YOK)
+              // Varsayılan (headingDeg=0=kuzey) ok yukarı bakar; heading container döndükçe
+              // ok kullanıcının baktığı yönü gösterir.
+              const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+              svg.setAttribute('viewBox', '0 0 22 26');
+              svg.setAttribute('aria-hidden', 'true');
+              const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+              path.setAttribute('d', 'M11 2 L1 16 L7 16 L7 26 L15 26 L15 16 L21 16 Z');
+              path.setAttribute('fill', '#1a73e8');
+              path.setAttribute('stroke', '#fff');
+              path.setAttribute('stroke-width', '1.5');
+              svg.appendChild(path);
+              pointer.appendChild(svg);
+              heading.appendChild(pointer);
+
               userLocationElement.appendChild(heading);
               userLocationHeadingElement = heading;
             }
@@ -677,7 +771,8 @@ export function createMapboxMapProvider(): MapProvider {
           mapClickHandlers.clear();
           markerClickHandlers.clear();
           modelClickHandlers.clear();
-          pitchIndicator.remove();
+          userInteractionHandlers.clear();
+          compassBtn.remove();
           map.remove();
         },
       };

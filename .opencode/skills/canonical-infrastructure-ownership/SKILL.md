@@ -1,7 +1,6 @@
 ---
 name: canonical-infrastructure-ownership
 description: Enforce one canonical implementation for shared security and infrastructure primitives.
-compatibility: opencode
 ---
 
 ## Purpose

@@ -13,13 +13,18 @@ import { CityNav } from '@/components/CityNav';
 import { SiteCard } from '@/components/cards/SiteCard';
 
 /**
- * /{city}/kesfet — tüm eserler + kategori filtresi (spec §9.2, §13.1).
+ * /{city}/kesfet — öne çıkan eserler + tüm eserler + kategori filtresi
+ * (spec §9.2, §13.1).
  *
  * Kategori filtresi SERVER-SIDEDIR ve whitelist'lidir: izinli değerler
  * published eserlerin DB'deki gerçek kategori setinden (listPublishedSiteCategories)
  * türetilir — bilinmeyen/`?kategori=` dışı değer YOK SAYILIR (tüm eserler
  * listelenir; sorguya serbest string SIZMAZ). Filtre linkleri yalnız
  * server-side inşa edilen internal path'lerdir.
+ *
+ * "Öne çıkanlar" bölümü şehir ana sayfasındaki bottom sheet'ten buraya
+ * taşındı (task): featured eserler yalnız kanonik published sorgudan
+ * (listPublishedSites — featuredOnly) listelenir.
  */
 
 const CATEGORY_FILTER_PARAM = 'kategori';
@@ -69,7 +74,11 @@ export default async function ExplorePage({
   const { city: cityRecord, lang, defaultLang } = ctx;
 
   // Sunucu tarafı kategori whitelist'i (DB'den; değer seti icat EDİLMEZ)
-  const categories = await listPublishedSiteCategories(cityRecord.id);
+  // + öne çıkan eserler (kanonik published sorgu — featuredOnly).
+  const [categories, featuredSites] = await Promise.all([
+    listPublishedSiteCategories(cityRecord.id),
+    listPublishedSites(cityRecord.id, { featuredOnly: true, take: 6 }),
+  ]);
   const rawCategory = firstParamValue(sp[CATEGORY_FILTER_PARAM]);
   const activeCategory =
     typeof rawCategory === 'string' && categories.includes(rawCategory)
@@ -96,6 +105,32 @@ export default async function ExplorePage({
         <h1 className="section__title">
           {lang === 'en' ? 'Explore' : 'Keşfet'}
         </h1>
+
+        {/* Öne çıkan eserler — şehir ana sayfası bottom sheet'inden taşındı;
+            yalnız published + featured kanonik sorgudan. */}
+        <section className="section" aria-labelledby="featured-heading">
+          <h2 className="section__title" id="featured-heading">
+            {lang === 'en' ? 'Featured sites' : 'Öne çıkan eserler'}
+          </h2>
+          {featuredSites.length === 0 ? (
+            <p className="empty-state">
+              {lang === 'en' ? 'No featured sites yet.' : 'Henüz öne çıkan eser yok.'}
+            </p>
+          ) : (
+            <ul className="rail">
+              {featuredSites.map((site) => (
+                <li key={site.slug}>
+                  <SiteCard
+                    site={site}
+                    citySlug={cityRecord.slug}
+                    lang={lang}
+                    defaultLang={defaultLang}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
 
         {categories.length > 0 ? (
           <nav aria-label={lang === 'en' ? 'Categories' : 'Kategoriler'}>

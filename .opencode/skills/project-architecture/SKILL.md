@@ -1,7 +1,6 @@
 ---
 name: project-architecture
 description: Architecture, trust boundaries, contracts, data model and migration rules.
-compatibility: opencode
 ---
 
 Use for architecture/cross-cutting changes.

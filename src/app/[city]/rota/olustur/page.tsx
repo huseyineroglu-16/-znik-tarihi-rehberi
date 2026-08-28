@@ -6,7 +6,6 @@ import { resolveTranslation } from '@/lib/i18n/translations';
 import { resolveRoutingProviderKind } from '@/lib/routing/provider-kind';
 import { buildPageMetadata } from '@/lib/seo/page-metadata';
 import { resolveCityPageContext } from '@/lib/pages/city-context';
-import { AppBar } from '@/components/AppBar';
 import { CityNav } from '@/components/CityNav';
 import {
   RouteBuilderClient,
@@ -84,12 +83,6 @@ export default async function RouteCreatePage({
 
   return (
     <main className="route-create-page">
-      <AppBar
-        citySlug={cityRecord.slug}
-        lang={lang}
-        defaultLang={defaultLang}
-        title={lang === 'en' ? 'Create a route' : 'Rota oluştur'}
-      />
       <RouteBuilderClient
         sites={builderSites}
         lang={lang}
@@ -98,6 +91,7 @@ export default async function RouteCreatePage({
         zoom={cityRecord.defaultZoom}
         approximate={resolveRoutingProviderKind() === 'local'}
         cityMarkers={mapData.markers}
+        cityModels={mapData.models}
       />
       <CityNav
         citySlug={cityRecord.slug}

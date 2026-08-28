@@ -1,7 +1,6 @@
 ---
 name: stride-threat-checklist
 description: STRIDE-based threat review and mandatory negative security checks.
-compatibility: opencode
 ---
 
 Threat actors:

@@ -1,7 +1,6 @@
 ---
 name: incident-response
 description: Security monitoring, alert conditions, incident severity and response playbooks.
-compatibility: opencode
 ---
 
 Use for spec.md §17.1-§17.5 and security operations changes.

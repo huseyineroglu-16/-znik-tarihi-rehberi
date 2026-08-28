@@ -1,7 +1,6 @@
 ---
 name: sponsor-ranking
 description: Secure sponsor ranking and recommendation rules.
-compatibility: opencode
 ---
 
 Server-side only.

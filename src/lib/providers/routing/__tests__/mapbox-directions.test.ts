@@ -98,8 +98,8 @@ function expectedWaypoints(input: ReturnType<typeof makeInput>): LatLng[] {
   const byId = new Map(input.stops.map((s) => [s.id, s.position] as const));
   const ordered = local.orderedStopIds.map((id) => byId.get(id)!);
   const start = input.start ?? input.stops[0]!.position;
-  const end = input.end ?? input.stops[input.stops.length - 1]!.position;
-  return [start, ...ordered, end];
+  const hasEnd = input.end !== undefined;
+  return hasEnd ? [start, ...ordered, input.end!] : [start, ...ordered];
 }
 
 const fetchMock = vi.fn();
@@ -301,7 +301,7 @@ describe('mapbox-directions adapter — başarı yolu', () => {
       ['c', P.nilufer],
     ]);
     const waypoints = expectedWaypoints(input);
-    expect(waypoints).toHaveLength(5); // start(=stops[0]) + 3 durak + end(=son durak)
+    expect(waypoints).toHaveLength(4); // start(=stops[0]) + 3 durak (end yok → son durakta biter)
 
     fetchMock.mockImplementation(async (url: string) =>
       okDirections(waypointsFromUrl(url)),
@@ -309,7 +309,7 @@ describe('mapbox-directions adapter — başarı yolu', () => {
     const provider = createMapboxDirectionsRoutingProvider();
     const result = await provider.optimizeStops(input);
 
-    expect(result.legs).toHaveLength(4); // kontrat: durak + 1 leg
+    expect(result.legs).toHaveLength(3); // kontrat: durak sayısı (end yok → spurious leg YOK)
     expect(result.orderedStopIds).toEqual(
       optimizeStopOrder(input).orderedStopIds,
     );
@@ -333,8 +333,8 @@ describe('mapbox-directions adapter — başarı yolu', () => {
     const result = await provider.optimizeStops(input);
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    // 2 durak + start (end default) → 3 leg
-    expect(result.legs).toHaveLength(3);
+    // 2 durak + start (end yok) → 2 leg
+    expect(result.legs).toHaveLength(2);
   });
 });
 
@@ -436,15 +436,16 @@ describe('mapbox-directions adapter — hata yolları (fail-closed)', () => {
         },
       },
       {
-        name: 'leg sayısı uyuşmaz',
+        name: 'leg sayısı uyuşmaz (API leg sayısı waypoint-1 eşit değil)',
         body: {
           code: 'Ok',
           routes: [
             {
-              geometry: encodePolyline6([P.ayaSofya, P.yesilCami]),
+              geometry: encodePolyline6([P.ayaSofya, P.yesilCami, P.nilufer]),
               legs: [
                 { distance: 1, duration: 1 },
                 { distance: 2, duration: 2 },
+                { distance: 3, duration: 3 },
               ],
             },
           ],

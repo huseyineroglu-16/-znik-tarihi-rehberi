@@ -175,6 +175,9 @@ function validateTotpCode(
  *
  * Replay koruması AdminUser.lastTotpTimeStep üzerinde tutulur:
  *  - Kod ±1 pencere kontrolünden geçerse eşleşen RFC 6238 counter hesaplanır.
+ *  - Kabul edilen kod ne olursa olsun, bir SONRAKİ zaman adımı
+ *    (currentTimeStep + 1) saklanır. Böylece window=1 ile gelen bir "gelecek"
+ *    periyot kodu (delta=1) sonraki girişi kit-lemez.
  *  - Yalnızca `lastTotpTimeStep` değerinden BÜYÜK counter atomik UPDATE ile
  *    tüketilir (`updateMany` tek cümle). Böylece aynı/eşit ve daha eski
  *    timestep kodları, ayrıca eşzamanlı replay denemeleri reddedilir.
@@ -193,7 +196,10 @@ export async function verifyAndConsumeTotpCode(
   if (delta === null) return false;
 
   const currentTimeStep = Math.floor(timestamp / 1000 / TOTP_PERIOD_SECONDS);
-  const acceptedTimeStep = currentTimeStep + delta;
+  // ÖNEMLİ: delta=1 (gelecek periyot) kabul edilse bile, bir sonraki
+  // beklenen adım her zaman currentTimeStep + 1'dir. Böylece "future-lock"
+  // önlenir: delta=1 ile kaydedilen future adım bir sonraki girişi engellemez.
+  const nextExpectedTimeStep = currentTimeStep + 1;
 
   const codeHash = createHash('sha256')
     .update(`${adminUserId}:${code}`)
@@ -204,12 +210,12 @@ export async function verifyAndConsumeTotpCode(
       id: adminUserId,
       OR: [
         { lastTotpTimeStep: null },
-        { lastTotpTimeStep: { lt: acceptedTimeStep } },
+        { lastTotpTimeStep: { lt: nextExpectedTimeStep } },
       ],
     },
     data: {
       lastTotpCodeHash: codeHash,
-      lastTotpTimeStep: acceptedTimeStep,
+      lastTotpTimeStep: nextExpectedTimeStep,
       lastTotpUsedAt: new Date(timestamp),
     },
   });

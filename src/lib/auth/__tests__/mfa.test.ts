@@ -79,8 +79,43 @@ describe('mfa (TOTP + AES-256-GCM, spec §6.2/§7.12)', () => {
     expect(await verifyAndConsumeTotpCode(secret, code, 'admin-1')).toBe(false);
   });
 
-  it('±1 pencere yalnız ileri timestep kabul eder; eşit ve eski replay reddedilir', async () => {
-    const { secret } = generateTotpSecret('monotonic@iznik.test');
+  it('future-lock koruması: delta=1 kabul edilse bile sonraki periyotta giriş engellenmez', async () => {
+    const { secret } = generateTotpSecret('future@iznik.test');
+    const now = Math.floor(Date.now() / 30_000) * 30_000 + 5_000;
+    vi.spyOn(Date, 'now').mockReturnValue(now);
+    const totp = makeTotp(secret);
+    // Bir SONRAKİ periyot kodu (delta=1, window=1 ile kabul edilir)
+    const futureCode = totp.generate({ timestamp: now + 30_000 });
+    // Şimdiki periyot kodu (delta=0)
+    const currentCode = totp.generate({ timestamp: now });
+    let storedTimeStep: number | null = null;
+
+    updateManyMock.mockImplementation((async (args: { data: unknown }) => {
+      const data = args.data as { lastTotpTimeStep: number };
+      const accepted =
+        storedTimeStep === null || storedTimeStep < data.lastTotpTimeStep;
+      if (accepted) storedTimeStep = data.lastTotpTimeStep;
+      return { count: accepted ? 1 : 0 } as never;
+    }) as never);
+
+    // Future kodu kabul edilir (window=1)
+    expect(await verifyAndConsumeTotpCode(secret, futureCode, 'admin-1')).toBe(true);
+    expect(await verifyAndConsumeTotpCode(secret, futureCode, 'admin-1')).toBe(false);
+
+    // Zaman 30sn ilerler (yeni periyot)
+    vi.spyOn(Date, 'now').mockReturnValue(now + 30_000);
+    const nextCode = totp.generate({ timestamp: now + 30_000 });
+    expect(await verifyAndConsumeTotpCode(secret, nextCode, 'admin-1')).toBe(true);
+    expect(await verifyAndConsumeTotpCode(secret, nextCode, 'admin-1')).toBe(false);
+
+    // Bir periyot daha ilerle
+    vi.spyOn(Date, 'now').mockReturnValue(now + 60_000);
+    const laterCode = totp.generate({ timestamp: now + 60_000 });
+    expect(await verifyAndConsumeTotpCode(secret, laterCode, 'admin-1')).toBe(true);
+  });
+
+  it('L-1: aynı periyotta ikinci farklı kod reddedilir (tek kod / 30sn)', async () => {
+    const { secret } = generateTotpSecret('same-window@iznik.test');
     const now = Math.floor(Date.now() / 30_000) * 30_000 + 5_000;
     vi.spyOn(Date, 'now').mockReturnValue(now);
     const totp = makeTotp(secret);
@@ -96,10 +131,11 @@ describe('mfa (TOTP + AES-256-GCM, spec §6.2/§7.12)', () => {
       return { count: accepted ? 1 : 0 } as never;
     }) as never);
 
+    // previousCode (delta=-1) kabul edilir → nextExpected = currentTimeStep+1
     expect(await verifyAndConsumeTotpCode(secret, previousCode, 'admin-1')).toBe(true);
     expect(await verifyAndConsumeTotpCode(secret, previousCode, 'admin-1')).toBe(false);
-    expect(await verifyAndConsumeTotpCode(secret, currentCode, 'admin-1')).toBe(true);
-    expect(await verifyAndConsumeTotpCode(secret, previousCode, 'admin-1')).toBe(false);
+    // currentCode (delta=0, aynı periyot) → nextExpected aynı → reddedilir
+    expect(await verifyAndConsumeTotpCode(secret, currentCode, 'admin-1')).toBe(false);
   });
 
   it('L-1: pencere dışı kod veritabanına hiç yazılmaz (tüketim olmadan red)', async () => {

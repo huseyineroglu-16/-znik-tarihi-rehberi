@@ -1,7 +1,6 @@
 ---
 name: seo-multicity
 description: Secure multi-city URL, metadata, sitemap, robots, structured data and redirect rules.
-compatibility: opencode
 ---
 
 Use for all public route/SEO work covered by spec.md §13.

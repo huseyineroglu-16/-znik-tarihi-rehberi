@@ -1,7 +1,6 @@
 ---
 name: audit-logging
 description: Central audit-log contract and event coverage.
-compatibility: opencode
 ---
 
 Use one shared audit writer. Do not create competing log writers.

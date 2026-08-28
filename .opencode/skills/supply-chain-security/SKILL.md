@@ -1,7 +1,6 @@
 ---
 name: supply-chain-security
 description: Dependency and software supply-chain security policy for packages, lockfiles, CI and build artifacts.
-compatibility: opencode
 ---
 
 Use for dependency additions/upgrades, CI supply-chain changes and release security review.

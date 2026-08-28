@@ -169,9 +169,12 @@ function MapCanvas({
   const [state, setState] = useState<LoadState>('loading');
   const [selectedModel, setSelectedModel] = useState<MapModelPlacement | null>(null);
   const [modelsPanelOpen, setModelsPanelOpen] = useState(false);
+  const [needsRecenter, setNeedsRecenter] = useState(false);
   // Harita handle'ı efektlere ref üzerinden ulaşılır — handle DDIŞARI SIZMAZ
   // (kontrat: MapView kullanıcısı yalnızca declarative props görür).
   const handleRef = useRef<MapHandle | null>(null);
+  const userLocationRef = useRef<MapUserLocationView | null | undefined>(userLocation);
+  userLocationRef.current = userLocation;
   const appliedRouteIdsRef = useRef<Set<string>>(new Set());
   const appliedMarkerIdsRef = useRef<Set<string>>(new Set());
   // İlk konum düzeltmesinde tek seferlik flyTo kararı (saf makine; testli).
@@ -223,6 +226,12 @@ function MapCanvas({
           setSelectedModel(model);
           setModelsPanelOpen(false);
         });
+        // Kullanıcı haritayı elle kaydırdığında/döndürdüğünde konum varsa "Ortala" butonunu göster
+        const unsubscribeUserInteraction = handle.onUserInteraction?.(() => {
+          if (userLocationRef.current) {
+            setNeedsRecenter(true);
+          }
+        });
         // Marker'lar kurulumda DEĞİL senkron efektiyle uygulanır (tek
         // haritalı akış: seçim → rota önizleme → navigasyon arasında
         // markers prop'u değişebilir; handle dışarıya sızmaz).
@@ -240,6 +249,7 @@ function MapCanvas({
         cleanup = () => {
           unsubscribeMarkerClick();
           unsubscribeModelClick();
+          unsubscribeUserInteraction?.();
           handleRef.current = null;
           handle.destroy();
         };
@@ -368,10 +378,30 @@ function MapCanvas({
     try {
       // Google Maps tarzı: kullanıcı konumuna yaklaş (rota zaten çizili).
       handle.flyTo(userLocation.position, FOCUS_USER_LOCATION_ZOOM);
+      setNeedsRecenter(false);
     } catch {
       // Adapter koordinatı reddederse harita düşmez (fail-safe).
     }
   }, [focusUserLocation, userLocation, state, mapEpoch]);
+
+  // Kullanıcı konumu kaybolursa ortalama butonunu kapat
+  useEffect(() => {
+    if (!userLocation) {
+      setNeedsRecenter(false);
+    }
+  }, [userLocation]);
+
+  const handleRecenter = useCallback(() => {
+    const handle = handleRef.current;
+    const loc = userLocationRef.current;
+    if (!handle || !loc) return;
+    try {
+      handle.flyTo(loc.position, FOCUS_USER_LOCATION_ZOOM);
+    } catch {
+      // Adapter koordinatı reddederse harita düşmez (fail-safe).
+    }
+    setNeedsRecenter(false);
+  }, []);
 
   return (
     <section
@@ -397,6 +427,21 @@ function MapCanvas({
                 : 'Etkileşimli harita şu anda kullanılamıyor. Aşağıdaki eser listesi tamamen erişilebilir durumda.'}
           </p>
         </div>
+      ) : null}
+
+      {needsRecenter && userLocation ? (
+        <button
+          type="button"
+          className="map-recenter-btn route-navigator__recenter map-view__recenter-btn"
+          onClick={handleRecenter}
+          aria-label={
+            lang === 'en'
+              ? 'Re-center map on your location'
+              : 'Haritayı konumunuza ortalayın'
+          }
+        >
+          {lang === 'en' ? '🎯 Re-center' : '🎯 Ortala'}
+        </button>
       ) : null}
 
       {models.length > 0 ? (

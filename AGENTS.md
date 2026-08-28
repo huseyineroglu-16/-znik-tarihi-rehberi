@@ -164,3 +164,29 @@ A task is done only when applicable items are satisfied:
 - Handoffs MUST use this compact schema unless a specialist needs fewer fields:
   `status: PASS|WARN|FAIL|BLOCK; changed: []; files: []; decisions: []; tests: []; risks: []; blockers: []; next: ""`
 - Handoffs must contain only information needed by the next agent; never restate the task, full spec text, or unchanged context.
+
+## 9. Dual-IDE support (OpenCode + Antigravity)
+
+This project is designed to work with both OpenCode and Google Antigravity.
+
+### Skill sharing
+
+All skills live canonically in `.opencode/skills/<name>/SKILL.md`. Symlinks in `.agents/skills/<name>/` point to the canonical location, so Antigravity discovers them automatically at its default `.agents/skills/` path.
+
+**Maintain only `.opencode/skills/`.** When adding or updating a skill:
+1. Create/edit `SKILL.md` in `.opencode/skills/<name>/`
+2. The symlink in `.agents/skills/<name>/` requires no additional action — it resolves to the canonical source.
+
+### Rules
+
+`AGENTS.md` is the canonical OpenCode rule source. Its content is mirrored as granular Markdown rule files in `.agents/rules/` for Antigravity compatibility. When updating project rules:
+1. Edit `AGENTS.md` as the source of truth.
+2. Update the corresponding `.agents/rules/*.md` file(s) to stay in sync.
+
+### Agent definitions
+
+OpenCode uses `.opencode/agents/<agent-name>.md` for sub-agent definitions. Antigravity does not have a direct equivalent. The orchestration logic and role descriptions are captured in the `.agents/rules/` files for Antigravity's use.
+
+### Version control
+
+Both `.opencode/` and `.agents/` directories are committed to git. `.opencode/node_modules/` is gitignored.

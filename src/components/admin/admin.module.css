@@ -480,6 +480,28 @@
   margin: 0;
   color: #5f6b76;
   font-size: 0.82rem;
+  text-align: center;
+}
+
+.loginSetupAlt {
+  margin: 0;
+  color: #5f6b76;
+  font-size: 0.78rem;
+  margin-top: 12px;
+}
+
+.qrWrapper {
+  display: flex;
+  justify-content: center;
+  margin: 12px 0;
+  padding: 16px;
+  background: #ffffff;
+  border: 1px solid #e2e6ea;
+  border-radius: 8px;
+}
+
+.qrWrapper svg {
+  display: block;
 }
 
 .codeBlock {
@@ -514,4 +536,33 @@
   padding: 2px 9px;
   font-size: 0.72rem;
   font-weight: 600;
+}
+
+.loginDivider {
+  border: none;
+  border-top: 1px solid #e2e6ea;
+  margin: 16px 0;
+}
+
+.resetMfaBtn {
+  width: 100%;
+  padding: 8px 14px;
+  border: 1px solid #e2b3b3;
+  border-radius: 6px;
+  background: #fdeaea;
+  color: #b00020;
+  font-size: 0.82rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: center;
+}
+
+.resetMfaBtn:hover:not(:disabled) {
+  background: #fcd5d5;
+}
+
+.resetMfaBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }

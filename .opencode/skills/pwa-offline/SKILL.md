@@ -1,7 +1,6 @@
 ---
 name: pwa-offline
 description: PWA manifest, service worker, cache and offline package integrity rules.
-compatibility: opencode
 ---
 
 Manifest:

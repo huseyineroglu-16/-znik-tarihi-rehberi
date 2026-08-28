@@ -37,7 +37,7 @@ const STOPS: readonly NavigatorStop[] = [
   { id: 's4', name: 'Durak 4', lat: 40.443, lng: 29.72 },
 ];
 
-/** Kanonik yanıt fixturesi: legs = durak + 1 (son leg dejenere). */
+/** Kanonik yanıt fixturesi: legs = durak (end verilmezse rota son durakta biter). */
 function okResponse(
   orderedStopIds: readonly string[],
   from: LatLng,
@@ -47,7 +47,7 @@ function okResponse(
     const stop = STOPS.find((s) => s.id === id)!;
     points.push({ lat: stop.lat, lng: stop.lng });
   }
-  points.push(points[points.length - 1]!); // end = son durak (dejenere leg)
+  // end verilmedi → son durakta biter (spurious leg YOK)
   const legs = points.slice(0, -1).map((a, i) => ({
     distanceMeters: 111,
     durationMin: 1,
@@ -146,18 +146,18 @@ afterEach(() => {
 });
 
 describe('yanıt ayrıştırma (savunma katmanı — §8.2 fail-closed)', () => {
-  it('POZİTİF: geçerli zarf ayrıştırılır (legs = durak + 1)', () => {
+  it('POZİTİF: geçerli zarf ayrıştırılır (legs = durak sayısı, end yok)', () => {
     const parsed = parseOptimizeResponse(okResponse(['s1', 's2'], START));
     expect(parsed).not.toBeNull();
     expect(parsed!.orderedStopIds).toEqual(['s1', 's2']);
-    expect(parsed!.legs).toHaveLength(3);
+    expect(parsed!.legs).toHaveLength(2); // 2 durak, end yok → 2 leg
     expect(parsed!.approximate).toBe(false);
   });
 
   it('NEGATİF: bozuk şemalar REDDEDİLİR (null)', () => {
     expect(parseOptimizeResponse(null)).toBeNull();
     expect(parseOptimizeResponse({})).toBeNull();
-    // legs sayısı durak + 1 olmalı
+    // legs sayısı durak sayısı olmalı (end yok)
     expect(
       parseOptimizeResponse({ ...okResponse(['s1', 's2'], START), legs: [] }),
     ).toBeNull();
@@ -209,8 +209,8 @@ describe('mount + başarı akışı', () => {
     const state = h.controller.getState();
     expect(state.status).toBe('ready');
     expect(state.plan!.orderedStops.map((s) => s.id)).toEqual(['s1', 's2', 's3', 's4']);
-    // Birleşik geometri: start + 4 durak + dejenere uç = 6 vertex
-    expect(state.plan!.routeLinePoints).toHaveLength(6);
+    // Birleşik geometri: start + 4 durak = 5 vertex (end yok → spurious leg YOK)
+    expect(state.plan!.routeLinePoints).toHaveLength(5);
     expect(state.remainingStops).toHaveLength(4);
     expect(state.remainingDistanceMeters).toBe(state.plan!.totalDistanceMeters);
     expect(state.passedCount).toBe(0);
@@ -257,8 +257,8 @@ describe('start opsiyonelliği (server semantiği: start = ilk sıralı durak)',
       's3',
       's4',
     ]);
-    // Birleşik geometri: [s1, s1, s2, s3, s4, s4] = 6 vertex (legs = 5)
-    expect(state.plan!.routeLinePoints).toHaveLength(6);
+    // Birleşik geometri: [s1, s1, s2, s3, s4] = 5 vertex (end yok; ilk leg start=s1 dejenere)
+    expect(state.plan!.routeLinePoints).toHaveLength(5);
   });
 
   it('POZİTİF: start VAR → gövdede start koordinatı taşınır (mevcut akış korunur)', async () => {

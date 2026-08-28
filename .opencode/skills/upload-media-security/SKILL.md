@@ -1,7 +1,6 @@
 ---
 name: upload-media-security
 description: Secure upload pipeline for images, GLB/GLTF and audio.
-compatibility: opencode
 ---
 
 Mandatory fail-closed order:

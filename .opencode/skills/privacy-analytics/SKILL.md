@@ -1,7 +1,6 @@
 ---
 name: privacy-analytics
 description: Privacy, anonymous progress and analytics minimization rules.
-compatibility: opencode
 ---
 
 - Prefer anonymous use.

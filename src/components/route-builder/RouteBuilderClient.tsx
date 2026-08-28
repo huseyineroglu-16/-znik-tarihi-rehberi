@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
 import { MapView } from '@/components/map/MapView';
 import { RouteNavigator } from '@/components/route-navigator/RouteNavigator';
 import type { NavigatorStop } from '@/components/route-navigator/navigator-core';
@@ -8,6 +9,7 @@ import type {
   LanguageCode,
   LatLng,
   MapMarkerData,
+  MapModelPlacement,
   TransportMode,
 } from '@/lib/providers/types';
 
@@ -177,6 +179,56 @@ export interface NavigatorSession {
   readonly locationFallback: boolean;
 }
 
+/**
+ * Rota durakları ile şehir markerlarını birleştirir.
+ * Rota durakları (rn-stop-*) rota sırasını ve ikonunu korur;
+ * seçilen durakların şehir markerlarındaki duplicate kayıtları elenirken,
+ * haritadaki diğer tüm tarihi eserler (site:*), kafeler, restoranlar ve
+ * fotoğraf noktaları simgeleriyle yerinde kalır.
+ */
+export function mergeRouteMarkers(
+  cityMarkers: readonly MapMarkerData[],
+  navigatorMarkers: readonly MapMarkerData[],
+): MapMarkerData[] {
+  const stopSlugs = new Set<string>();
+  for (const nm of navigatorMarkers) {
+    if (nm.id.startsWith('rn-stop-')) {
+      stopSlugs.add(nm.id.slice('rn-stop-'.length));
+    }
+  }
+
+  const cityMarkerBySlug = new Map<string, MapMarkerData>();
+  for (const cm of cityMarkers) {
+    if (cm.id.startsWith('site:')) {
+      cityMarkerBySlug.set(cm.id.slice('site:'.length), cm);
+    }
+  }
+
+  const filteredCityMarkers = cityMarkers.filter((cm) => {
+    if (cm.id.startsWith('site:')) {
+      const slug = cm.id.slice('site:'.length);
+      return !stopSlugs.has(slug);
+    }
+    return true;
+  });
+
+  const enrichedNavigatorMarkers = navigatorMarkers.map((nm) => {
+    if (nm.id.startsWith('rn-stop-')) {
+      const slug = nm.id.slice('rn-stop-'.length);
+      const match = cityMarkerBySlug.get(slug);
+      if (match && match.metadata && Object.keys(match.metadata).length > 0) {
+        return {
+          ...nm,
+          metadata: { ...match.metadata, ...nm.metadata },
+        };
+      }
+    }
+    return nm;
+  });
+
+  return [...filteredCityMarkers, ...enrichedNavigatorMarkers];
+}
+
 // ═══════════════ Oturum görünümü (test edilebilir ayrık bileşen) ═══════════════
 
 /**
@@ -191,6 +243,7 @@ export function RouteBuilderSessionView({
   zoom,
   approximate,
   cityMarkers,
+  cityModels = [],
   session,
   onExit,
 }: {
@@ -200,6 +253,7 @@ export function RouteBuilderSessionView({
   zoom: number;
   approximate: boolean;
   cityMarkers: readonly MapMarkerData[];
+  cityModels?: readonly MapModelPlacement[];
   session: NavigatorSession;
   onExit: () => void;
 }): ReactNode {
@@ -223,7 +277,8 @@ export function RouteBuilderSessionView({
             center={center}
             zoom={zoom}
             lang={lang}
-            markers={[...cityMarkers, ...map.markers]}
+            markers={mergeRouteMarkers(cityMarkers, map.markers)}
+            models={cityModels}
             routeLines={map.routeLines}
             userLocation={map.userLocation}
             focusUserLocation={map.focusUserLocation}
@@ -246,7 +301,11 @@ export function RouteBuilderClient({
   zoom,
   approximate,
   cityMarkers,
+  cityModels = [],
+  /** Opsiyonel navigasyon callback — verilmezse router.push ile varsayılan şehir sayfasına gider. */
+  onClose,
 }: {
+  readonly onClose?: () => void;
   sites: readonly RouteBuilderSite[];
   lang: LanguageCode;
   citySlug: string;
@@ -256,7 +315,10 @@ export function RouteBuilderClient({
   approximate: boolean;
   /** Published-only şehir markerları (getCityMapData — ev sahibi parite). */
   cityMarkers: readonly MapMarkerData[];
+  /** Published-only 3D modeller. */
+  cityModels?: readonly MapModelPlacement[];
 }) {
+  const router = useRouter();
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [transport, setTransport] = useState<TransportOption>('walking');
   const [session, setSession] = useState<NavigatorSession | null>(null);
@@ -359,6 +421,7 @@ export function RouteBuilderClient({
         zoom={zoom}
         approximate={approximate}
         cityMarkers={cityMarkers}
+        cityModels={cityModels}
         session={session}
         onExit={() => setSession(null)}
       />
@@ -379,14 +442,31 @@ export function RouteBuilderClient({
           zoom={zoom}
           lang={lang}
           markers={cityMarkers}
+          models={cityModels}
           label={lang === 'en' ? 'City map' : 'Şehir haritası'}
         />
       </div>
 
       <div className="route-builder-sheet">
+        <div className="route-builder-sheet__header">
+          <h2 className="route-builder-sheet__title">{labels.title}</h2>
+          <button
+            type="button"
+            className="route-builder-sheet__close"
+            aria-label={lang === 'en' ? 'Close route builder' : 'Rota oluşturucuyu kapat'}
+            onClick={() => {
+              if (onClose) {
+                onClose();
+              } else {
+                router.push(`/${citySlug}`);
+              }
+            }}
+          >
+            ✕
+          </button>
+        </div>
         <div className="route-builder-sheet__body">
           <div className="route-builder route-builder--sheet">
-            <h2>{labels.title}</h2>
             {sites.length === 0 ? (
               <p>{labels.empty}</p>
             ) : (

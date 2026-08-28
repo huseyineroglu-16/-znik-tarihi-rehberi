@@ -1,7 +1,6 @@
 ---
 name: release-gate
 description: Production release security gate based on spec.md.
-compatibility: opencode
 ---
 
 Before release verify applicable:

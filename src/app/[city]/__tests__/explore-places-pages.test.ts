@@ -153,14 +153,16 @@ describe('/{city}/kesfet — kategori filtresi server-side whitelist (spec §9.2
     expect(html).toContain('Yeşil Cami');
     expect(html).toContain('Ayasofya');
     expect(html).toContain('kategori=cami');
+    expect(html).toContain('Öne çıkan eserler');
   });
 
   it('whitelistli kategori sorguya girer', async () => {
     await render(ExplorePage(pageProps({ city: 'iznik' }, { kategori: 'cami' })));
-    const listCall = siteFindMany.mock.calls.find(
+    const listCalls = siteFindMany.mock.calls.filter(
       ([args]) => !(args as { distinct?: unknown }).distinct,
     );
-    const where = (listCall![0] as { where: unknown }).where as Record<string, unknown>;
+    const mainListCall = listCalls[listCalls.length - 1];
+    const where = (mainListCall![0] as { where: unknown }).where as Record<string, unknown>;
     expect(where['category']).toBe('cami');
   });
 
@@ -168,12 +170,14 @@ describe('/{city}/kesfet — kategori filtresi server-side whitelist (spec §9.2
     await render(
       ExplorePage(pageProps({ city: 'iznik' }, { kategori: "'; DROP TABLE sites;--" })),
     );
-    const listCall = siteFindMany.mock.calls.find(
+    const listCalls = siteFindMany.mock.calls.filter(
       ([args]) => !(args as { distinct?: unknown }).distinct,
     );
-    const where = (listCall![0] as { where: unknown }).where as Record<string, unknown>;
-    expect(where['category']).toBeUndefined();
-    expect(where['published']).toBe(true);
+    for (const call of listCalls) {
+      const where = (call[0] as { where: unknown }).where as Record<string, unknown>;
+      expect(where['category']).toBeUndefined();
+      expect(where['published']).toBe(true);
+    }
   });
 
   it('metadata: canonical + x-default', async () => {

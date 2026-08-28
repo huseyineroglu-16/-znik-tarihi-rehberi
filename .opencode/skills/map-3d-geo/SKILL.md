@@ -1,7 +1,6 @@
 ---
 name: map-3d-geo
 description: Mapbox/MapLibre, geospatial, routing and 3D model rules.
-compatibility: opencode
 ---
 
 - Keep Mapbox behind an adapter/provider so MapLibre can replace it.

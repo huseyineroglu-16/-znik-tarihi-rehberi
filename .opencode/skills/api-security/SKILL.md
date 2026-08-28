@@ -1,7 +1,6 @@
 ---
 name: api-security
 description: Public/admin API validation, authorization, rate limiting, safe errors and transport controls.
-compatibility: opencode
 ---
 
 Public API:

@@ -389,7 +389,7 @@ export function RouteNavigatorView({
           : labels.liveReady;
   }
 
-  // ─── Tur aktif: kompakt üst bar (panel kapalı; harita + kontroller) ───
+  // ─── Tur aktif: kompakt yüzen HUD kapsülü (harita açık; mini rozet + kontroller) ───
   if (navigationActive) {
     return (
       <section
@@ -397,32 +397,40 @@ export function RouteNavigatorView({
         aria-label={labels.title}
         data-navigator-bar={citySlug}
       >
-        <p
-          className="route-navigator__live route-navigator__live--visible"
-          role="status"
-          aria-live="polite"
-        >
+        <p className="route-navigator__live" role="status" aria-live="polite">
           {liveMessage}
         </p>
-        {state.remainingDistanceMeters !== null ? (
-          <span className="route-navigator__bar-distance">
-            {labels.remainingDistance}:{' '}
-            {formatDistance(state.remainingDistanceMeters)}
-          </span>
-        ) : null}
-        <div className="route-navigator__bar-controls">
-          <button type="button" onClick={onStop}>
-            {labels.stopButton}
-          </button>
-          {onExit ? (
+        <div className="route-navigator__hud">
+          <div className="route-navigator__bar-metric">
+            <span className="route-navigator__bar-dot" aria-hidden="true" />
+            <span className="route-navigator__bar-distance">
+              {state.remainingDistanceMeters !== null
+                ? formatDistance(state.remainingDistanceMeters)
+                : labels.navigationActive}
+            </span>
+          </div>
+          <div className="route-navigator__bar-controls">
             <button
               type="button"
-              className="route-navigator__exit"
-              onClick={onExit}
+              className="route-navigator__btn route-navigator__btn--stop"
+              onClick={onStop}
+              title={labels.stopButton}
+              aria-label={labels.stopButton}
             >
-              {labels.exit}
+              {labels.stopButton}
             </button>
-          ) : null}
+            {onExit ? (
+              <button
+                type="button"
+                className="route-navigator__exit route-navigator__btn route-navigator__btn--exit"
+                onClick={onExit}
+                title={labels.exit}
+                aria-label={labels.exit}
+              >
+                {labels.exit}
+              </button>
+            ) : null}
+          </div>
         </div>
         {state.rerouting ? (
           <p className="route-navigator__rerouting" role="status">
@@ -466,7 +474,11 @@ export function RouteNavigatorView({
                   ? state.error.message
                   : labels.errorRouting}
             </p>
-            <button type="button" onClick={onRetry}>
+            <button
+              type="button"
+              className="route-navigator__btn route-navigator__btn--retry"
+              onClick={onRetry}
+            >
               {labels.retry}
             </button>
           </div>
@@ -509,13 +521,21 @@ export function RouteNavigatorView({
             <div className="route-navigator__controls">
               {/* Önizlemede "Tura Başla"; durdurulduysa "Devam et"
                   (aktif turda bu panel render edilmez — kompakt bar). */}
-              <button type="button" onClick={onStart}>
+              <button
+                type="button"
+                className="route-navigator__btn route-navigator__btn--start"
+                onClick={onStart}
+              >
                 {state.navigation === 'stopped'
                   ? labels.resumeButton
                   : labels.startButton}
               </button>
               {onExit ? (
-                <button type="button" className="route-navigator__exit" onClick={onExit}>
+                <button
+                  type="button"
+                  className="route-navigator__exit route-navigator__btn route-navigator__btn--exit"
+                  onClick={onExit}
+                >
                   {labels.exit}
                 </button>
               ) : null}
