@@ -567,7 +567,7 @@ Hiçbir ek kurulum gerekmez — repoyu klonlayın ve OpenCode ile açın.
 
 Antigravity, ayarlarını `.agents/` dizininden okur:
 
-- **Kurallar:** `.agents/rules/*.md` (dosyalar `AGENTS.md` içeriğinden oluşturulmuştur)
+- **Agent'lar (subagents):** `.agents/agents/<name>.md` — OpenCode'daki 10 agent'ın Antigravity uyumlu versiyonları. Kurallar doğrudan agent'ların system prompt'larına gömülüdür, ayrıca rules dosyası gerekmez.
 - **Skill'ler:** `.agents/skills/<name>/SKILL.md` (`.opencode/skills/` dizinine sembolik bağlantı)
 
 **Antigravity 2.0'da projeyi açmak için:**
@@ -576,7 +576,7 @@ Antigravity, ayarlarını `.agents/` dizininden okur:
 2. Sol kenar çubuğundaki **"New Project"** butonuna tıklayın (📁+ simgesi)
 3. Proje klasörünü seçin
 4. **Create** butonuna tıklayın
-5. Artık agent ile çalışabilirsiniz — `.agents/` dizini otomatik tanınır, skill'ler ve kurallar hazırdır
+5. Artık agent ile çalışabilirsiniz — `.agents/` dizini otomatik tanınır, skill'ler ve subagent'lar hazırdır
 
 **Antigravity CLI kullanan geliştirici için:**
 
@@ -601,7 +601,7 @@ Antigravity CLI `.agents/` dizinini otomatik keşfeder.
 Yeni bir skill eklerken veya kuralı güncellerken:
 
 1. **OpenCode (ana kaynak):** `AGENTS.md` ve `.opencode/skills/<name>/SKILL.md` dosyasını güncelleyin
-2. **Antigravity (kopya):** `.agents/rules/` altındaki ilgili `.md` dosyasını güncelleyin
+2. **Antigravity (eşdeğer):** `.agents/agents/<name>.md` dosyasındaki system prompt'u güncelleyin
 3. **Yeni skill eklerken** `.agents/skills/<name>/` sembolik bağlantısını da oluşturun:
    ```bash
    ln -s ../../.opencode/skills/<name> .agents/skills/<name>

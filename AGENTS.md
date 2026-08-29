@@ -179,7 +179,7 @@ All skills live canonically in `.opencode/skills/<name>/SKILL.md`. Symlinks in `
 
 ### Agent definitions (subagents)
 
-All 10 OpenCode agents have Antigravity-compatible equivalents in `.agents/agents/<name>.md`:
+All 10 OpenCode agents have Antigravity-compatible equivalents in `.agents/agents/<name>.md`. This is the **only** Antigravity configuration needed — rules are embedded directly in each agent's system prompt, so separate `.agents/rules/` files are **not required**.
 
 | Agent | File | OpenCode source |
 |---|---|---|
@@ -202,9 +202,7 @@ These Antigravity subagents use proper YAML frontmatter (`name`, `description`, 
 
 ### Rules
 
-`AGENTS.md` is the canonical OpenCode rule source. Its content is mirrored as granular Markdown rule files in `.agents/rules/` for Antigravity compatibility. When updating project rules:
-1. Edit `AGENTS.md` as the source of truth.
-2. Update the corresponding `.agents/rules/*.md` file(s) to stay in sync.
+`AGENTS.md` is the canonical OpenCode rule source. OpenCode agents read it directly. For Antigravity, the same rules are embedded in each subagent's system prompt — no separate rules files needed.
 
 ### Version control
 
