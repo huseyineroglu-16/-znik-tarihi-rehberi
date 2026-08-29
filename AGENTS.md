@@ -177,15 +177,34 @@ All skills live canonically in `.opencode/skills/<name>/SKILL.md`. Symlinks in `
 1. Create/edit `SKILL.md` in `.opencode/skills/<name>/`
 2. The symlink in `.agents/skills/<name>/` requires no additional action — it resolves to the canonical source.
 
+### Agent definitions (subagents)
+
+All 10 OpenCode agents have Antigravity-compatible equivalents in `.agents/agents/<name>.md`:
+
+| Agent | File | OpenCode source |
+|---|---|---|
+| orchestrator | `.agents/agents/orchestrator.md` | `.opencode/agents/orchestrator.md` |
+| architect | `.agents/agents/architect.md` | `.opencode/agents/architect.md` |
+| implementer | `.agents/agents/implementer.md` | `.opencode/agents/implementer.md` |
+| security-reviewer | `.agents/agents/security-reviewer.md` | `.opencode/agents/security-reviewer.md` |
+| qa-tester | `.agents/agents/qa-tester.md` | `.opencode/agents/qa-tester.md` |
+| backend-api | `.agents/agents/backend-api.md` | `.opencode/agents/backend-api.md` |
+| public-web | `.agents/agents/public-web.md` | `.opencode/agents/public-web.md` |
+| admin-frontend | `.agents/agents/admin-frontend.md` | `.opencode/agents/admin-frontend.md` |
+| map-3d-pwa | `.agents/agents/map-3d-pwa.md` | `.opencode/agents/map-3d-pwa.md` |
+| infra-deployment | `.agents/agents/infra-deployment.md` | `.opencode/agents/infra-deployment.md` |
+
+These Antigravity subagents use proper YAML frontmatter (`name`, `description`, `tools`, `model`, `skills`) and the system prompt body. They are automatically discovered by Antigravity at `.agents/agents/`.
+
+**Maintain both.** When updating an agent's system prompt or capabilities:
+1. Edit `.opencode/agents/<name>.md` (OpenCode format)
+2. Also edit `.agents/agents/<name>.md` (Antigravity format) with the same content changes
+
 ### Rules
 
 `AGENTS.md` is the canonical OpenCode rule source. Its content is mirrored as granular Markdown rule files in `.agents/rules/` for Antigravity compatibility. When updating project rules:
 1. Edit `AGENTS.md` as the source of truth.
 2. Update the corresponding `.agents/rules/*.md` file(s) to stay in sync.
-
-### Agent definitions
-
-OpenCode uses `.opencode/agents/<agent-name>.md` for sub-agent definitions. Antigravity does not have a direct equivalent. The orchestration logic and role descriptions are captured in the `.agents/rules/` files for Antigravity's use.
 
 ### Version control
 
