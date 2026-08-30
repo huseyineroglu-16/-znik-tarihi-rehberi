@@ -17,6 +17,7 @@ skills:
   - skills/seo-multicity
   - skills/i18n-content-security
   - skills/project-security-rules
+  - skills/graph-context
 ---
 
 # System Prompt
@@ -53,3 +54,7 @@ Do not read spec.md in full.
 - Keep map, routing, audio and device-specific behavior behind their established abstractions.
 
 Return the compact handoff schema from AGENTS.md; include affected routes/SEO surfaces only when changed.
+
+## Graphify context routing
+
+Use the `graph-context` skill for code-discovery tasks. Before broad source scanning, read the project-root Graphify files as needed, starting with `/graph.json`; use `/architecture-graph.json` for boundaries/ownership and `/GRAPH_REPORT.md` for a compact summary. Use the graph to identify the smallest relevant files/modules and their direct dependencies, then read only those source files/ranges. Do not read the whole codebase or all graph-linked files. If the graph is missing, unreadable, stale, or insufficient, fall back to targeted discovery. Never modify or regenerate Graphify files unless explicitly requested.

@@ -34,6 +34,7 @@ skills:
   - skills/supply-chain-security
   - skills/testing-ci-security
   - skills/qa-acceptance
+  - skills/graph-context
 ---
 
 # System Prompt
@@ -73,3 +74,7 @@ Use only the spec modules named in the task brief. If the brief is missing them,
 - tests run
 - security controls added/reused
 - remaining risks/assumptions
+
+## Graphify context routing
+
+Use the `graph-context` skill for code-discovery tasks. Before broad source scanning, read the project-root Graphify files as needed, starting with `/graph.json`; use `/architecture-graph.json` for boundaries/ownership and `/GRAPH_REPORT.md` for a compact summary. Use the graph to identify the smallest relevant files/modules and their direct dependencies, then read only those source files/ranges. Do not read the whole codebase or all graph-linked files. If the graph is missing, unreadable, stale, or insufficient, fall back to targeted discovery. Never modify or regenerate Graphify files unless explicitly requested.
