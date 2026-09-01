@@ -8,12 +8,14 @@ import {
   canEditSiteMetadata,
   canEditSiteTranslations,
   canPublishSites,
+  canDeleteSites,
 } from '@/lib/admin-ui/permissions';
 import { extractList, toAdminSiteRow, type AdminSiteRow } from '@/lib/admin-ui/types';
 import type { AdminCityOption } from '@/lib/admin-ui/server-data';
 import { coordinateWarning, slugWarning } from '@/lib/admin-ui/form-validation';
 import { ConfirmButton, FormError, FormSuccess } from './ConfirmButton';
 import { PublishedBadge, StatusBadge } from './StatusBadge';
+import { SiteCategorySelect } from './SiteCategorySelect';
 import { EMPTY_TRANSLATIONS, TranslationsInput, type TranslationsValue } from './TranslationsInput';
 import styles from './admin.module.css';
 
@@ -73,10 +75,9 @@ function translationsPayload(value: TranslationsValue): Record<string, string> |
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
-function buildSitePayload(form: SiteFormState): Record<string, unknown> {
+function buildSitePayload(form: SiteFormState, isEditing: boolean): Record<string, unknown> {
   const duration = Number(form.visitDurationMin);
-  return {
-    cityId: form.cityId,
+  const payload: Record<string, unknown> = {
     slug: form.slug,
     name: translationsPayload(form.name),
     category: form.category,
@@ -99,12 +100,19 @@ function buildSitePayload(form: SiteFormState): Record<string, unknown> {
       form.metaDescription.trim().length > 0 ? form.metaDescription.trim() : undefined,
     featured: form.featured,
   };
+  // cityId yalnızca YENİ eser oluştururken gönderilir (POST);
+  // PATCH'te rejectUnknownFields cityId'yi reddeder.
+  if (!isEditing) {
+    payload.cityId = form.cityId;
+  }
+  return payload;
 }
 
 export function SitesManager({ role, cities }: { role: AdminRole; cities: AdminCityOption[] }) {
   const mayEditMetadata = canEditSiteMetadata(role);
   const mayEditTranslations = canEditSiteTranslations(role);
   const mayPublish = canPublishSites(role);
+  const mayDelete = canDeleteSites(role);
 
   const [rows, setRows] = useState<AdminSiteRow[]>([]);
   const [listState, setListState] = useState<'loading' | 'ready' | 'unavailable'>('loading');
@@ -149,11 +157,41 @@ export function SitesManager({ role, cities }: { role: AdminRole; cities: AdminC
     setFormOpen(true);
   }
 
-  function openEditForm(row: AdminSiteRow) {
-    setEditingId(row.id);
-    setForm({ ...EMPTY_FORM, slug: row.slug, category: row.category, cityId: row.cityId ?? '' });
+  async function openEditForm(row: AdminSiteRow) {
     setFormError(null);
     setFormSuccess(null);
+    const result = await adminApiFetch<{ site: Record<string, unknown> }>(ADMIN_API.site(row.id));
+    if (!result.ok) {
+      setFormError(result.error.message);
+      return;
+    }
+    const site = result.data.site;
+    setEditingId(row.id);
+    setForm({
+      cityId: String(site.cityId ?? ''),
+      slug: String(site.slug ?? ''),
+      name: {
+        tr: String((site.name as Record<string, string>)?.tr ?? ''),
+        en: String((site.name as Record<string, string>)?.en ?? ''),
+      },
+      category: String(site.category ?? ''),
+      periods: Array.isArray(site.periods) ? site.periods.join(', ') : '',
+      shortDescription: {
+        tr: String((site.shortDescription as Record<string, string>)?.tr ?? ''),
+        en: String((site.shortDescription as Record<string, string>)?.en ?? ''),
+      },
+      longDescription: {
+        tr: String((site.longDescription as Record<string, string>)?.tr ?? ''),
+        en: String((site.longDescription as Record<string, string>)?.en ?? ''),
+      },
+      lat: site.lat != null ? String(site.lat) : '',
+      lng: site.lng != null ? String(site.lng) : '',
+      address: String(site.address ?? ''),
+      visitDurationMin: site.visitDurationMin != null ? String(site.visitDurationMin) : '',
+      metaTitle: String(site.metaTitle ?? ''),
+      metaDescription: String(site.metaDescription ?? ''),
+      featured: site.featured === true,
+    });
     setFormOpen(true);
   }
 
@@ -163,7 +201,7 @@ export function SitesManager({ role, cities }: { role: AdminRole; cities: AdminC
     setFormSuccess(null);
     setBusy(true);
     try {
-      const payload = buildSitePayload(form);
+      const payload = buildSitePayload(form, editingId !== null);
       const result = editingId
         ? await adminApiFetch<unknown>(ADMIN_API.site(editingId), {
             method: 'PATCH',
@@ -277,10 +315,10 @@ export function SitesManager({ role, cities }: { role: AdminRole; cities: AdminC
           <div className={styles.fieldGrid}>
             <div className={styles.fieldRow}>
               <label htmlFor="site-category">Kategori *</label>
-              <input
-                id="site-category"
+              <SiteCategorySelect
+                cityId={form.cityId}
                 value={form.category}
-                onChange={(e) => setForm({ ...form, category: e.target.value })}
+                onChange={(category) => setForm({ ...form, category })}
                 disabled={!mayEditMetadata}
                 required
               />
@@ -454,7 +492,7 @@ export function SitesManager({ role, cities }: { role: AdminRole; cities: AdminC
                 <td>
                   <span className={styles.actions}>
                     {mayEditMetadata || mayEditTranslations ? (
-                      <button type="button" className={styles.btn} onClick={() => openEditForm(row)}>
+                      <button type="button" className={styles.btn} onClick={() => void openEditForm(row)}>
                         Düzenle
                       </button>
                     ) : null}
@@ -473,6 +511,15 @@ export function SitesManager({ role, cities }: { role: AdminRole; cities: AdminC
                             body: { published: !row.published },
                           })
                         }
+                        onDone={() => void loadSites()}
+                      />
+                    ) : null}
+                    {mayDelete ? (
+                      <ConfirmButton
+                        label="Sil"
+                        danger
+                        confirmMessage="Bu eser silinsin mi? (soft-delete, geri alınabilir)"
+                        action={() => adminApiFetch(ADMIN_API.site(row.id), { method: 'DELETE' })}
                         onDone={() => void loadSites()}
                       />
                     ) : null}

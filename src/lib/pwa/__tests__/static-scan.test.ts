@@ -77,7 +77,6 @@ describe('statik tarama: provider soyutlaması ihlalleri (spec §15.4)', () => {
   it('mapbox-gl importu (varsayılan VE CSP build) YALNIZCA Mapbox provider sınırında (MapLibre geçiş kuralı)', () => {
     const ADAPTERS = new Set([
       'lib/providers/map/mapbox/mapbox-adapter.ts',
-      'lib/providers/map/mapbox/procedural-cube-layer.ts',
     ]);
     // Tip shim: adapter'ın `mapbox-gl/dist/mapbox-gl-csp` import'una tip
     // yönlendirmesi sağlar (paket CSP build için .d.ts sunmaz). Ambient

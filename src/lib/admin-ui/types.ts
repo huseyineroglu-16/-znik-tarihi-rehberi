@@ -23,7 +23,7 @@ export function displayTranslation(value: unknown, lang: LanguageCode = 'tr'): s
  * media/{type} → `{ media }`; genel zarflar `{ items }` / `{ data }` de
  * desteklenir (savunmacı).
  */
-const LIST_ENVELOPE_KEYS = ['items', 'data', 'logs', 'sites', 'places', 'routes', 'media'] as const;
+const LIST_ENVELOPE_KEYS = ['items', 'data', 'logs', 'sites', 'places', 'routes', 'media', 'categories'] as const;
 
 /**
  * Liste yanıtını zarf varyasyonlarına karşı ayıklar: `[...]`,
@@ -198,6 +198,36 @@ export function toAdminSponsorshipRow(item: unknown): AdminSponsorshipRow | null
     priority: typeof record.priority === 'number' ? record.priority : 0,
     radiusMeters: typeof record.radiusMeters === 'number' ? record.radiusMeters : 0,
     active: asBoolean(record.active),
+  };
+}
+
+/** Kategori liste satırı (GET /api/admin/categories). */
+export interface AdminCategoryRow {
+  id: string;
+  cityId: string;
+  slug: string;
+  name: string;
+  nameTr: string;
+  nameEn: string;
+  icon: string;
+  customIconUrl?: string;
+}
+
+export function toAdminCategoryRow(item: unknown): AdminCategoryRow | null {
+  if (item === null || typeof item !== 'object') return null;
+  const record = item as Record<string, unknown>;
+  const id = asString(record.id);
+  const slug = asString(record.slug);
+  if (id.length === 0 || slug.length === 0) return null;
+  const nameRecord = (record.name !== null && typeof record.name === 'object')
+    ? (record.name as Record<string, unknown>) : {};
+  return {
+    id, cityId: asString(record.cityId) || '', slug,
+    name: displayTranslation(record.name),
+    nameTr: typeof nameRecord.tr === 'string' ? nameRecord.tr : '',
+    nameEn: typeof nameRecord.en === 'string' ? nameRecord.en : '',
+    icon: asString(record.icon) || 'site',
+    customIconUrl: asOptionalString(record.customIconUrl) ?? undefined,
   };
 }
 

@@ -7,14 +7,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  * allowlist, token fail-closed, CSP worker URL) doğrulanır.
  */
 
-const { mapInstance, markerInstances, MapboxMarker, mapboxglMock, modelLayerHandles, createProceduralCubeLayerMock, mapSources } = vi.hoisted(() => {
+const { mapInstance, markerInstances, MapboxMarker, mapboxglMock, mapSources } = vi.hoisted(() => {
   const markerInstances: Array<{
     element: HTMLElement;
     lngLat: { lng: number; lat: number };
     removed: boolean;
   }> = [];
   const modelLayers = new Map<string, unknown>();
-  const modelLayerHandles: Array<{ dispose: ReturnType<typeof vi.fn> }> = [];
   const mapSources = new Map<string, unknown>();
 
   const mapInstance = {
@@ -96,34 +95,17 @@ const { mapInstance, markerInstances, MapboxMarker, mapboxglMock, modelLayerHand
     LngLatBounds: vi.fn().mockImplementation(() => ({})),
   };
 
-  const createProceduralCubeLayerMock = vi.fn(({ id }: { id: string }) => {
-    const dispose = vi.fn();
-    const handle = {
-      layer: { id, type: 'custom' as const, render: vi.fn() },
-      dispose,
-    };
-    modelLayerHandles.push(handle);
-    return handle;
-  });
-
   return {
     mapInstance,
     markerInstances,
     MapboxMarker,
     mapboxglMock,
-    modelLayerHandles,
-    createProceduralCubeLayerMock,
     mapSources,
   };
 });
 
 vi.mock('mapbox-gl/dist/mapbox-gl-csp', () => ({
   default: mapboxglMock,
-}));
-
-vi.mock('@/lib/providers/map/mapbox/procedural-cube-layer', () => ({
-  createProceduralCubeLayer: createProceduralCubeLayerMock,
-  isProceduralTestCubePlacement: (placement: { category?: string }) => placement.category === 'test',
 }));
 
 // mapbox-gl CSS import'u vitest'te çözülmez — boş modülle geçiştirilir.
@@ -248,7 +230,6 @@ function validCdnUrl(path: string): string {
 beforeEach(() => {
   vi.clearAllMocks();
   markerInstances.length = 0;
-  modelLayerHandles.length = 0;
   mapSources.clear();
   mapInstance._zoom = 14;
   mapInstance._pitch = 0;
@@ -384,7 +365,6 @@ describe('mapbox adapter (spec §11.1–11.2)', () => {
     });
 
     expect(mapInstance.addLayer).not.toHaveBeenCalled();
-    expect(createProceduralCubeLayerMock).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
     const entry = markerInstances.find((m) => m.element.dataset.modelId === 'm1');
     expect(entry).toBeDefined();
@@ -392,37 +372,7 @@ describe('mapbox adapter (spec §11.1–11.2)', () => {
 
     handle.removeModel('m1');
     expect(entry!.removed).toBe(true);
-    expect(modelLayerHandles).toHaveLength(0);
-    handle.destroy();
-  });
 
-  it('POZİTİF: yalnız category=test validated placement procedural küp ekler', async () => {
-    const provider = createMapboxMapProvider();
-    const handle = await provider.createMap(CONTAINER, INIT);
-
-    await handle.addModel({
-      id: 'test-cube-default',
-      position: { lat: 40.42930078757143, lng: 29.720230088519322 },
-       glbUrl: validCdnUrl('/models/test-cube.glb') as `https://${string}`,
-       fileChecksum: 'a'.repeat(64),
-      category: 'test',
-      rotation: { x: 0, y: 0, z: 0 },
-      scale: 1,
-      altitudeOffset: 0,
-      minZoom: 12,
-      maxZoom: 20,
-    });
-
-    expect(createProceduralCubeLayerMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: 'model-3d-test-cube-default',
-        position: { lat: 40.42930078757143, lng: 29.720230088519322 },
-        category: 'test',
-      }),
-    );
-    expect(mapInstance.addLayer).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'model-3d-test-cube-default', type: 'custom' }),
-    );
     handle.destroy();
   });
 

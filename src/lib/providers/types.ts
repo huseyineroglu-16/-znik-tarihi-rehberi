@@ -62,7 +62,26 @@ export interface MapInitOptions {
 export type MapMarkerMetadata = Readonly<Record<string, string | number | boolean | null>>;
 
 /** Public marker görseli — dış URL/HTML kabul edilmez (spec §11.2). */
-export type MarkerIconId = 'site' | 'cafe' | 'restaurant' | 'photo_point';
+export type MarkerIconId =
+  | 'site'
+  | 'cafe'
+  | 'restaurant'
+  | 'photo_point'
+  | 'mosque'
+  | 'museum'
+  | 'tomb'
+  | 'monument'
+  | 'ruins'
+  | 'church'
+  | 'hamam'
+  | 'bridge'
+  | 'tower'
+  | 'fountain'
+  | 'library'
+  | 'madrasa'
+  | 'bazaar'
+  | 'castle'
+  ;
 
 export interface MapMarkerData {
   readonly id: string;
@@ -70,6 +89,8 @@ export interface MapMarkerData {
   readonly title: string;
   readonly kind: 'site' | 'place' | 'photo_point';
   readonly icon?: MarkerIconId;
+  readonly iconUrl?: string;       // CDN URL for custom uploaded icon image
+  readonly iconChecksum?: string;  // SHA-256 of custom icon for integrity
   readonly metadata: MapMarkerMetadata;
 }
 
@@ -130,7 +151,7 @@ export interface RouteLineData {
 }
 
 export interface MapHandle {
-  flyTo(center: LatLng, zoom: number): void;
+  flyTo(center: LatLng, zoom: number, pitch?: number): void;
   fitBounds(bbox: BBox, paddingPx?: number): void;
   addMarker(marker: MapMarkerData): void;
   removeMarker(markerId: string): void;

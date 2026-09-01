@@ -46,6 +46,29 @@ export const SITE_DELETE_ROLES: readonly AdminRole[] = [
   'CONTENT_ADMIN',
 ];
 
+/** Kategori okuma — içerik rolleri + Viewer. */
+export const CATEGORY_READ_ROLES: readonly AdminRole[] = [
+  'SUPER_ADMIN',
+  'CONTENT_ADMIN',
+  'EDITOR',
+  'TRANSLATOR',
+  'ANALYST',
+  'VIEWER',
+];
+
+/** Kategori yazma — Editor dahil. */
+export const CATEGORY_WRITE_ROLES: readonly AdminRole[] = [
+  'SUPER_ADMIN',
+  'CONTENT_ADMIN',
+  'EDITOR',
+];
+
+/** Kategori silme — Editor silemez. */
+export const CATEGORY_DELETE_ROLES: readonly AdminRole[] = [
+  'SUPER_ADMIN',
+  'CONTENT_ADMIN',
+];
+
 /** TRANSLATOR'nın eser PATCH'inde dokunabileceği TEK alanlar (§21.2). */
 export const SITE_TRANSLATOR_FIELDS: ReadonlySet<string> = new Set([
   'name',

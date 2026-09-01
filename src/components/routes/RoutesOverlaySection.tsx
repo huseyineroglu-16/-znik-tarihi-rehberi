@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useId, useState } from 'react';
+import { useId } from 'react';
 import type { ReactNode } from 'react';
 import type { LanguageCode } from '@/lib/providers/types';
 import { CityNav } from '@/components/CityNav';
@@ -22,31 +22,28 @@ export function RoutesOverlaySection({
   routeTitle,
   routeCloseLabel,
   routeCreateLabel,
-  routeCreateHref,
+  onCreateRoute,
   citySlug,
   lang,
   defaultLang,
+  open,
+  onToggle,
+  onClose,
   children,
 }: {
   readonly routeTitle: string;
   readonly routeCloseLabel: string;
   readonly routeCreateLabel: string;
-  readonly routeCreateHref: string;
+  readonly onCreateRoute: () => void;
   readonly citySlug: string;
   readonly lang: LanguageCode;
   readonly defaultLang: LanguageCode;
+  readonly open: boolean;
+  readonly onToggle: () => void;
+  readonly onClose: () => void;
   readonly children: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
   const panelId = useId();
-
-  const closePanel = useCallback(() => {
-    setOpen(false);
-  }, []);
-
-  const togglePanel = useCallback(() => {
-    setOpen((prev) => !prev);
-  }, []);
 
   return (
     <>
@@ -58,7 +55,7 @@ export function RoutesOverlaySection({
         defaultLang={defaultLang}
         current="home"
         routeTrigger={{
-          onClick: togglePanel,
+          onClick: onToggle,
           expanded: open,
           controls: panelId,
         }}
@@ -67,11 +64,11 @@ export function RoutesOverlaySection({
       <RouteOverlayPanel
         panelId={panelId}
         open={open}
-        onClose={closePanel}
+        onClose={onClose}
         title={routeTitle}
         closeLabel={routeCloseLabel}
         createLabel={routeCreateLabel}
-        createHref={routeCreateHref}
+        onCreateRoute={onCreateRoute}
       >
         {children}
       </RouteOverlayPanel>

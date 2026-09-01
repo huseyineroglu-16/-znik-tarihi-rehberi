@@ -100,6 +100,27 @@ model City {
   photoPoints PhotoPoint[]
   events      Event[]
   adminAccess AdminUserCityAccess[]
+  siteCategories SiteCategory[]
+}
+
+// §[NEW] — Admin-managed site categories, per-city, with map icon.
+// Site.category stores the slug string (loose coupling; no FK).
+// Deleting a category is allowed only when no Site references it.
+model SiteCategory {
+  id        String   @id @default(cuid())
+  cityId    String
+  city      City     @relation(fields: [cityId], references: [id])
+  slug      String   // e.g. "cami", "muze", "turbe", "tarihi_eser"
+  name      Json     // Translations: { tr: "...", en: "..." }
+  icon      String   // One of the CATEGORY_ICON_IDS set (predefined emoji fallback)
+  customIconUrl String?  // CDN URL for admin-uploaded custom icon; null → use emoji
+  customIconChecksum String? // SHA-256 of custom icon file for integrity
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([cityId, slug])
+  @@index([cityId])
+  @@map("site_categories")
 }
 
 // §7.4 — slug city içinde unique; soft delete (§5.4); translation'lar sanitize

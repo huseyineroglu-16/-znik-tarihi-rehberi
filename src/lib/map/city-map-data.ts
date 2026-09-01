@@ -10,6 +10,8 @@ import { resolveTranslation } from '@/lib/i18n/translations';
 import { isAllowedCdnUrl } from '@/lib/seo/cdn-assets';
 import { isValidSha256Checksum } from '@/lib/upload/checksum';
 import { PLACE_CATEGORY_WHITELIST } from '@/components/PlaceListView';
+import { CATEGORY_ICON_IDS } from '@/lib/providers/category-icons';
+import { prisma } from '@/lib/db/prisma';
 import type {
   LanguageCode,
   MapMarkerData,
@@ -49,12 +51,37 @@ export function markerIconForPlaceCategory(category: string): MarkerIconId {
   return 'site';
 }
 
+export interface CategoryIconInfo {
+  iconId: MarkerIconId;
+  iconUrl?: string;
+  iconChecksum?: string;
+}
+
+async function getCategoryIconMap(cityId: string): Promise<Map<string, CategoryIconInfo>> {
+  try {
+    const categories = await prisma.siteCategory.findMany({
+      where: { cityId },
+      select: { slug: true, icon: true, customIconUrl: true, customIconChecksum: true, updatedAt: true },
+    });
+    const map = new Map<string, CategoryIconInfo>();
+    for (const c of categories) {
+      if ((CATEGORY_ICON_IDS as readonly string[]).includes(c.icon)) {
+        const iconUrl = c.customIconUrl ? `${c.customIconUrl}?v=${c.updatedAt.getTime()}` : undefined;
+        map.set(c.slug, { iconId: c.icon as MarkerIconId, iconUrl, iconChecksum: c.customIconChecksum ?? undefined });
+      }
+    }
+    return map;
+  } catch { return new Map(); }
+}
+
 export async function getCityMapData(
   citySlug: string,
   lang: LanguageCode,
 ): Promise<CityMapData> {
   const city = await findPublishedCityBySlug(citySlug);
   if (!city) return { markers: [], models: [] };
+
+  const categoryIconMap = city ? await getCategoryIconMap(city.id) : new Map();
 
   const [sitesResult, placesResult, photoPointsResult, mapModelsResult] =
     await Promise.all([
@@ -71,14 +98,19 @@ export async function getCityMapData(
   const mapModels = mapModelsResult ?? [];
 
   const markers: MapMarkerData[] = [
-    ...sites.map((site) => ({
-      id: `site:${site.slug}`,
-      position: { lat: site.lat, lng: site.lng },
-      title: resolveTranslation(site.name, lang) || site.slug,
-      kind: 'site' as const,
-      icon: 'site' as const,
-      metadata: { targetPath: `/${citySlug}/eser/${site.slug}` },
-    })),
+    ...sites.map((site) => {
+      const iconInfo = categoryIconMap.get(site.category);
+      return {
+        id: `site:${site.slug}`,
+        position: { lat: site.lat, lng: site.lng },
+        title: resolveTranslation(site.name, lang) || site.slug,
+        kind: 'site' as const,
+        icon: iconInfo?.iconId ?? 'site' as const,
+        iconUrl: iconInfo?.iconUrl,
+        iconChecksum: iconInfo?.iconChecksum,
+        metadata: { targetPath: `/${citySlug}/eser/${site.slug}` },
+      };
+    }),
     ...places.map((place) => ({
       id: `place:${place.slug}`,
       position: { lat: place.lat, lng: place.lng },

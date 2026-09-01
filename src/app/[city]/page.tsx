@@ -8,9 +8,11 @@ import { SUPPORTED_LANGUAGES } from '@/lib/i18n/languages';
 import { buildPageMetadata, languageUrl } from '@/lib/seo/page-metadata';
 import { resolveCityPageContext } from '@/lib/pages/city-context';
 import { RouteCard } from '@/components/cards/RouteCard';
-import { RoutesOverlaySection } from '@/components/routes/RoutesOverlaySection';
 import { CityQuickActions } from '@/components/CityQuickActions';
-import { MapSlot } from '@/components/slots/MapSlot';
+import { listPublishedSites } from '@/lib/api/public-queries';
+import { resolveRoutingProviderKind } from '@/lib/routing/provider-kind';
+import { CityOverlayHost } from '@/components/CityOverlayHost';
+import type { RouteBuilderSite } from '@/components/route-builder/RouteBuilderClient';
 
 /**
  * /{city} — şehir ana sayfası (spec §9.2, §13.1).
@@ -62,36 +64,65 @@ export default async function CityPage({
   if (!ctx) notFound();
   const { city: cityRecord, lang, defaultLang } = ctx;
 
-  // Published rotalar (overlay kartı için) ve harita verisi.
-  const [routes, mapData] = await Promise.all([
+  // Published rotalar (overlay kartı için), harita verisi ve siteler.
+  const [routes, mapData, sites] = await Promise.all([
     listPublishedRoutes(cityRecord.id),
     // Faz 6: harita verisi (map-3d-pwa yardımcısı — published-only)
     getCityMapData(cityRecord.slug, lang),
+    listPublishedSites(cityRecord.id),
   ]);
 
+  const builderSites: RouteBuilderSite[] = sites.map((site) => ({
+    slug: site.slug,
+    name: resolveTranslation(site.name, lang) || site.slug,
+    lat: site.lat,
+    lng: site.lng,
+  }));
+
+  const approximate = resolveRoutingProviderKind() === 'local';
+
   const cityName = resolveTranslation(cityRecord.name, lang);
-  const withLang = (path: string) => languageUrl(path, lang, defaultLang);
   // Dil seçici: kanonik dil whitelist'i ∩ şehrin desteklediği diller
   // (hreflang ile aynı kesiim — §13.3; serbest dil değeri YOK).
   const langs = SUPPORTED_LANGUAGES.filter((code) =>
     cityRecord.supportedLangs.includes(code),
   );
 
-  return (
+return (
     <main className="city-home">
-      {/* Tam ekran harita (100dvh, full-bleed) — sınıf globals.css'te;
-          inline style YOK (CSP style-src 'self'). */}
-      <div className="city-home__map">
-        <MapSlot
-          citySlug={cityRecord.slug}
-          centerLat={cityRecord.centerLat}
-          centerLng={cityRecord.centerLng}
-          defaultZoom={cityRecord.defaultZoom}
-          lang={lang}
-          markers={mapData.markers}
-          models={mapData.models}
-        />
-      </div>
+      <CityOverlayHost
+        citySlug={cityRecord.slug}
+        lang={lang}
+        defaultLang={defaultLang}
+        center={{ lat: cityRecord.centerLat, lng: cityRecord.centerLng }}
+        zoom={cityRecord.defaultZoom}
+        approximate={approximate}
+        builderSites={builderSites}
+        cityMarkers={mapData.markers}
+        cityModels={mapData.models}
+        routeTitle={lang === 'en' ? 'Routes' : 'Rotalar'}
+        routeCloseLabel={lang === 'en' ? 'Close routes panel' : 'Rota panelini kapat'}
+        routeCreateLabel={lang === 'en' ? 'Create your own route' : 'Kendi rotanı oluştur'}
+      >
+        {routes.length === 0 ? (
+          <p className="empty-state">
+            {lang === 'en' ? 'No routes yet.' : 'Henüz rota yok.'}
+          </p>
+        ) : (
+          <ul className="card-list">
+            {routes.map((route) => (
+              <li key={route.slug}>
+                <RouteCard
+                  route={route}
+                  citySlug={cityRecord.slug}
+                  lang={lang}
+                  defaultLang={defaultLang}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </CityOverlayHost>
 
       {/* Küçük yüzen cam header: şehir adı + dil seçici (whitelist diller) */}
       <header className="city-home__header">
@@ -134,43 +165,6 @@ export default async function CityPage({
         lang={lang}
         defaultLang={defaultLang}
       />
-
-      {/* Rota overlay kartının SAHİBİ (client sarmalayıcı): CityNav
-          "Rota" sekmesi paneli açar/kapar. Panel içeriği (published rota
-          listesi + "Kendi rotanı oluştur" CTA'sı) burada server'da
-          render edilir ve children olarak geçilir. */}
-      <RoutesOverlaySection
-        routeTitle={lang === 'en' ? 'Routes' : 'Rotalar'}
-        routeCloseLabel={
-          lang === 'en' ? 'Close routes panel' : 'Rota panelini kapat'
-        }
-        routeCreateLabel={
-          lang === 'en' ? 'Create your own route' : 'Kendi rotanı oluştur'
-        }
-        routeCreateHref={withLang(`/${cityRecord.slug}/rota/olustur`)}
-        citySlug={cityRecord.slug}
-        lang={lang}
-        defaultLang={defaultLang}
-      >
-        {routes.length === 0 ? (
-          <p className="empty-state">
-            {lang === 'en' ? 'No routes yet.' : 'Henüz rota yok.'}
-          </p>
-        ) : (
-          <ul className="card-list">
-            {routes.map((route) => (
-              <li key={route.slug}>
-                <RouteCard
-                  route={route}
-                  citySlug={cityRecord.slug}
-                  lang={lang}
-                  defaultLang={defaultLang}
-                />
-              </li>
-            ))}
-          </ul>
-        )}
-      </RoutesOverlaySection>
     </main>
   );
 }

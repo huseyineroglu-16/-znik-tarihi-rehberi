@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { MapView } from '@/components/map/MapView';
 import { RouteNavigator } from '@/components/route-navigator/RouteNavigator';
@@ -12,6 +12,8 @@ import type {
   MapModelPlacement,
   TransportMode,
 } from '@/lib/providers/types';
+import { RouteBuilderSelectionSheet } from './RouteBuilderSelectionSheet';
+import { EMPTY_EXTRAS, type MapExtrasStore } from '@/lib/map/extras-store';
 
 /**
  * Rota oluşturucu — CLIENT COMPONENT (spec §9.2 /{city}/rota/olustur, §7.10).
@@ -179,6 +181,13 @@ export interface NavigatorSession {
   readonly locationFallback: boolean;
 }
 
+export interface RouteBuilderEmbeddedOptions {
+  /** Shared external store — navigator lift çıktısı bu store'a yazılır. */
+  readonly store: MapExtrasStore;
+  /** Host kapatma (embedded modda router.push YERİNE kullanılır). */
+  readonly onClose: () => void;
+}
+
 /**
  * Rota durakları ile şehir markerlarını birleştirir.
  * Rota durakları (rn-stop-*) rota sırasını ve ikonunu korur;
@@ -302,10 +311,9 @@ export function RouteBuilderClient({
   approximate,
   cityMarkers,
   cityModels = [],
-  /** Opsiyonel navigasyon callback — verilmezse router.push ile varsayılan şehir sayfasına gider. */
-  onClose,
+  embedded,
 }: {
-  readonly onClose?: () => void;
+  readonly embedded?: RouteBuilderEmbeddedOptions;
   sites: readonly RouteBuilderSite[];
   lang: LanguageCode;
   citySlug: string;
@@ -323,43 +331,6 @@ export function RouteBuilderClient({
   const [transport, setTransport] = useState<TransportOption>('walking');
   const [session, setSession] = useState<NavigatorSession | null>(null);
   const [locating, setLocating] = useState(false);
-
-  const labels =
-    lang === 'en'
-      ? {
-          title: 'Create your route',
-          empty: 'No published sites to select in this city yet.',
-          sitesLegend: 'Select stops',
-          selected: (n: number) => `${n} stops selected`,
-          minSelection: 'Select at least 2 stops to start navigation.',
-          transport: 'Transport',
-          gpsHint:
-            'When you create the route, your location is requested once; if permission is denied, the route starts from the first stop.',
-          locating: 'Getting your location…',
-          privacyNote:
-            'Stop coordinates and — if you grant permission — your start location are sent to Mapbox for route calculation; your location is never stored.',
-          approximateNote:
-            'Route is calculated locally as an approximate (as-the-crow-flies) line; coordinates are not sent to any third party.',
-          navigate: 'Create route',
-          clear: 'Clear',
-        }
-      : {
-          title: 'Kendi rotanı oluştur',
-          empty: 'Bu şehirde henüz seçilebilir yayınlanmış eser yok.',
-          sitesLegend: 'Durakları seç',
-          selected: (n: number) => `${n} durak seçildi`,
-          minSelection: 'Navigasyonu başlatmak için en az 2 durak seçin.',
-          transport: 'Ulaşım',
-          gpsHint:
-            'Rotayı oluşturduğunuzda konumunuz bir kez istenir; izin vermezseniz rota ilk duraktan başlar.',
-          locating: 'Konum alınıyor…',
-          privacyNote:
-            'Rotayı oluşturduğunuzda durak koordinatları ve izin verirseniz başlangıç konumunuz Mapbox\u2019a iletilir; konumunuz saklanmaz.',
-          approximateNote:
-            'Rota yerelde yaklaşık (kuş uçuşu) olarak hesaplanır; koordinatlar üçüncü tarafa iletilmez.',
-          navigate: 'Rotayı Oluştur',
-          clear: 'Temizle',
-        };
 
   /** Gönderilebilir duraklar: seçili + geçerli koordinatlı (fail-closed). */
   const validStops = useMemo(
@@ -411,8 +382,71 @@ export function RouteBuilderClient({
     setSession(null);
   }
 
+  /** Seçim aşaması: host haritasına EMPTY_EXTRAS iletir (mount + unmount). */
+  function FlushEmptyExtras({
+    store: s,
+  }: {
+    store: MapExtrasStore;
+  }) {
+    useEffect(() => {
+      s.setState(EMPTY_EXTRAS);
+      return () => {
+        s.setState(EMPTY_EXTRAS);
+      };
+    }, [s]);
+    return null;
+  }
+
+  const commonSheetProps = {
+    lang,
+    sites,
+    selected,
+    transport,
+    locating,
+    approximate,
+    canNavigate,
+    validStopsCount: validStops.length,
+    minStops: MIN_STOPS,
+    maxStops: MAX_STOPS,
+    onToggle: toggle,
+    onTransportChange: (mode: TransportMode) => {
+      setTransport(mode as TransportOption);
+    },
+    onNavigate: handleNavigate,
+    onClear: handleClear,
+    onClose: embedded?.onClose ?? (() => { router.push(`/${citySlug}`); }),
+  };
+
   // ─── Oturum aktif: tek harita + RouteNavigator paneli (map-3d-pwa) ───
   if (session !== null) {
+    // Embedded overlay: navigator lift → host map (KENDİ MapView'i YOK)
+    if (embedded) {
+      return (
+        <div className="route-builder-overlay">
+          <RouteNavigator
+            citySlug={citySlug}
+            lang={lang}
+            stops={session.stops}
+            {...(session.start !== undefined ? { start: session.start } : {})}
+            transportMode={session.transportMode}
+            approximate={approximate}
+            locationFallback={session.locationFallback}
+            onExit={() => {
+              setSession(null);
+              embedded.store.setState(EMPTY_EXTRAS);
+            }}
+          >
+            {(mapProps) => {
+              // SENKRON: RENDER ANINDA mapProps store'a yazılır.
+              // Host'taki identity bail (shallowMapPropsEqual) sonsuz döngüyü engeller.
+              embedded.store.setState(mapProps);
+              return null;
+            }}
+          </RouteNavigator>
+        </div>
+      );
+    }
+    // Standalone: var olan RouteBuilderSessionView (MapView'li)
     return (
       <RouteBuilderSessionView
         citySlug={citySlug}
@@ -428,10 +462,29 @@ export function RouteBuilderClient({
     );
   }
 
-  // ─── Seçim aşaması: full-viewport harita + üstünde seçim sheet'i ───
+  // Embedded overlay: backdrop + sheet (MapView YOK; EMPTY_EXTRAS host'a iletilir).
+  // Backdrop YALNIZCA seçim aşamasında render edilir: rota önizleme/tur
+  // anında blur KALKMIŞ olur (oturum branch'inde backdrop YOK).
+  if (embedded) {
+    return (
+      <div className="route-builder-overlay">
+        <div
+          className="route-builder-backdrop"
+          onClick={embedded.onClose}
+          aria-hidden="true"
+        />
+        <FlushEmptyExtras store={embedded.store} />
+        <RouteBuilderSelectionSheet {...commonSheetProps} ariaModal />
+      </div>
+    );
+  }
+
+  // Standalone: full-viewport harita + üstünde seçim sheet'i
   return (
     <section
-      aria-label={labels.title}
+      aria-label={
+        lang === 'en' ? 'Create your route' : 'Kendi rotanı oluştur'
+      }
       className="route-builder-flow"
       data-route-builder={citySlug}
     >
@@ -446,100 +499,7 @@ export function RouteBuilderClient({
           label={lang === 'en' ? 'City map' : 'Şehir haritası'}
         />
       </div>
-
-      <div className="route-builder-sheet">
-        <div className="route-builder-sheet__header">
-          <h2 className="route-builder-sheet__title">{labels.title}</h2>
-          <button
-            type="button"
-            className="route-builder-sheet__close"
-            aria-label={lang === 'en' ? 'Close route builder' : 'Rota oluşturucuyu kapat'}
-            onClick={() => {
-              if (onClose) {
-                onClose();
-              } else {
-                router.push(`/${citySlug}`);
-              }
-            }}
-          >
-            ✕
-          </button>
-        </div>
-        <div className="route-builder-sheet__body">
-          <div className="route-builder route-builder--sheet">
-            {sites.length === 0 ? (
-              <p>{labels.empty}</p>
-            ) : (
-              <>
-                <fieldset>
-                  <legend>{labels.transport}</legend>
-                  {TRANSPORT_OPTIONS.map((option) => (
-                    <label key={option.value}>
-                      <input
-                        type="radio"
-                        name="transport"
-                        value={option.value}
-                        checked={transport === option.value}
-                        onChange={() => setTransport(option.value)}
-                      />
-                      {lang === 'en' ? option.labelEn : option.labelTr}
-                    </label>
-                  ))}
-                </fieldset>
-
-                <p className="route-builder__privacy">
-                  {approximate ? labels.approximateNote : labels.privacyNote}
-                </p>
-                <p className="route-builder__start">{labels.gpsHint}</p>
-
-                <fieldset>
-                  <legend>{labels.sitesLegend}</legend>
-                  <ul>
-                    {sites.map((site) => (
-                      <li key={site.slug}>
-                        <label>
-                          <input
-                            type="checkbox"
-                            checked={selected.has(site.slug)}
-                            disabled={
-                              !selected.has(site.slug) &&
-                              selected.size >= MAX_STOPS
-                            }
-                            onChange={() => toggle(site.slug)}
-                          />
-                          {site.name}
-                        </label>
-                      </li>
-                    ))}
-                  </ul>
-                </fieldset>
-
-                <p aria-live="polite">
-                  {locating ? labels.locating : labels.selected(selected.size)}
-                </p>
-                {validStops.length < MIN_STOPS ? (
-                  <p className="route-builder__hint">{labels.minSelection}</p>
-                ) : null}
-
-                <div className="route-builder__actions">
-                  <button
-                    type="button"
-                    disabled={!canNavigate}
-                    onClick={() => {
-                      void handleNavigate();
-                    }}
-                  >
-                    {labels.navigate}
-                  </button>
-                  <button type="button" onClick={handleClear}>
-                    {labels.clear}
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      </div>
+      <RouteBuilderSelectionSheet {...commonSheetProps} />
     </section>
   );
 }

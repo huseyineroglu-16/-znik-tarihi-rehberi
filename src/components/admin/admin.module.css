@@ -566,3 +566,83 @@
   opacity: 0.55;
   cursor: not-allowed;
 }
+
+.iconGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.iconOption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 8px;
+  border: 1px solid #c4ccd4;
+  border-radius: 6px;
+  cursor: pointer;
+  background: #fff;
+  font-size: 0.78rem;
+  font-family: inherit;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.iconOption:hover:not(:disabled) {
+  border-color: #0e8f96;
+  background: #f0fbfb;
+}
+
+.iconOptionSelected {
+  border-color: #0e8f96;
+  background: #e0f6f7;
+  font-weight: 600;
+}
+
+.iconEmoji {
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.iconPreview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border: 1px solid #d8dce0;
+  border-radius: 6px;
+  margin-bottom: 8px;
+  background: #f8f9fa;
+}
+
+.iconPreviewImg {
+  object-fit: contain;
+}
+
+.fieldHint {
+  font-size: 0.8rem;
+  color: #5f6b76;
+  margin: 0 0 8px;
+}
+
+.iconInline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.iconThumb {
+  object-fit: contain;
+}
+
+.customIconPreview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border: 1px solid #d8dce0;
+  border-radius: 6px;
+  margin-bottom: 8px;
+  background: #f8f9fa;
+}

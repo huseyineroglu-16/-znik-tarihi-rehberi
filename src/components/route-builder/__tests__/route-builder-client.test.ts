@@ -53,6 +53,7 @@ vi.mock('@/components/map/MapView', () => ({
     }),
 }));
 
+import { createMapExtrasStore } from '@/lib/map/extras-store';
 import {
   CURRENT_POSITION_TIMEOUT_MS,
   mergeRouteMarkers,
@@ -283,6 +284,61 @@ describe('seçim aşaması — full-viewport harita + sheet formu', () => {
     expect(html).not.toContain('Mapbox');
     expect(html).toContain('üçüncü tarafa iletilmez');
   });
+
+  it('POZİTİF: seçim SSR — overlay + sheet render edilir, MapView/flow__map YOK', () => {
+    const store = createMapExtrasStore();
+    const onClose = vi.fn();
+    const html = renderToStaticMarkup(
+      createElement(RouteBuilderClient, {
+        sites: SITES,
+        lang: 'tr',
+        citySlug: 'iznik',
+        center: CENTER,
+        zoom: 15,
+        approximate: false,
+        cityMarkers: CITY_MARKERS,
+        embedded: { store, onClose },
+      }),
+    );
+
+    // Overlay yapısı: backdrop seçim aşamasında render edilir (blur; tura geçince kalkar)
+    expect(html).toContain('route-builder-overlay');
+    expect(html).toContain('route-builder-backdrop');
+    expect(html).toContain('route-builder-sheet');
+
+    // Harita YOK
+    expect(html).not.toContain('route-builder-flow__map');
+    expect(html).not.toContain('map-view-stub');
+    expect(html).not.toContain('data-map-slot');
+
+    // Sheet içeriği
+    expect(html).toContain('Kendi rotanı oluştur');
+    expect(html).toContain('aria-modal="true"');
+    expect(html).toContain('type="checkbox"');
+    expect(html).toContain('Rotayı Oluştur');
+
+    // SSR'da effect çalışmaz — store'da data olmamalı (EMPTY_EXTRAS)
+    expect(store.getState().markers).toEqual([]);
+    expect(store.getState().routeLines).toEqual([]);
+  });
+
+  it('POZİTİF: seçim SSR (en) — İngilizce sheet + MapView YOK', () => {
+    const html = renderToStaticMarkup(
+      createElement(RouteBuilderClient, {
+        sites: SITES,
+        lang: 'en',
+        citySlug: 'iznik',
+        center: CENTER,
+        zoom: 15,
+        approximate: false,
+        cityMarkers: CITY_MARKERS,
+        embedded: { store: createMapExtrasStore(), onClose: vi.fn() },
+      }),
+    );
+    expect(html).toContain('Create your route');
+    expect(html).toContain('Create route');
+    expect(html).not.toContain('route-builder-flow__map');
+  });
 });
 
 describe('oturum aşaması — render-prop ile tek haritaya mapProps birleşimi', () => {
@@ -301,19 +357,24 @@ describe('oturum aşaması — render-prop ile tek haritaya mapProps birleşimi'
     );
   }
 
-  it('POZİTİF: start VAR → şehir markerları + rn-start + durak markerları AYNI haritada', () => {
+  it('POZİTİF: start VAR → şehir markerları + durak markerları (rn-start YOK; userLocation mavi daire)', () => {
     const html = renderSession({
       stops: STOPS,
       transportMode: 'walking',
       start: { lat: 40.4395, lng: 29.7201 },
       locationFallback: false,
     });
-    expect(attr(html, 'data-markers')).toEqual([
+    // rn-start marker'ı kaldırıldı: start noktası userLocation (mavi daire) ile gösterilir
+    const ids = attr(html, 'data-markers') as string[];
+    expect(ids).toEqual([
       'site:ayasofya',
-      'rn-start',
       'rn-stop-s1',
       'rn-stop-s2',
     ]);
+    // start var → userLocation sentetik olarak gelir (mavi daire)
+    const ul = attr(html, 'data-user-location') as { position: { lat: number; lng: number } } | null;
+    expect(ul).not.toBeNull();
+    if (ul) expect(ul.position).toEqual({ lat: 40.4395, lng: 29.7201 });
     // Navigator paneli de render edilir (SSR: loading durumu)
     expect(html).toContain('Rota hesaplanıyor');
   });

@@ -14,7 +14,7 @@
  *  - SVG: YASAK (whitelist'te YOK — §10.2 "SVG varsayılan olarak yasak")
  */
 
-export type UploadKind = 'image' | 'poster' | 'audio' | 'model';
+export type UploadKind = 'image' | 'poster' | 'audio' | 'model' | 'marker_icon';
 
 export interface UploadTypeConfig {
   /** İzin verilen dosya uzantıları (küçük harf, noktasız). */
@@ -52,6 +52,15 @@ const MODEL_EXTENSION_MIME: Record<string, string> = {
   gltf: 'model/gltf+json',
 };
 const MODEL_MIMES = new Set(Object.values(MODEL_EXTENSION_MIME));
+
+const MARKER_ICON_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp'] as const;
+const MARKER_ICON_EXTENSION_MIME: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+};
+const MARKER_ICON_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 
 function parsePositiveIntEnv(name: string): number | null {
   const raw = process.env[name];
@@ -106,6 +115,12 @@ export function getUploadLimits() {
       maxBytes:
         (parsePositiveIntEnv('UPLOAD_MAX_MODEL_MB') ?? 100) * MB,
     },
+    marker_icon: {
+      extensions: new Set<string>(MARKER_ICON_EXTENSIONS),
+      mimes: MARKER_ICON_MIMES,
+      extensionMime: MARKER_ICON_EXTENSION_MIME,
+      maxBytes: (parsePositiveIntEnv('UPLOAD_MAX_MARKER_ICON_KB') ?? 512) * 1024,
+    },
   } satisfies Record<UploadKind, UploadTypeConfig>;
 }
 
@@ -129,6 +144,15 @@ export function getImageDimensionLimits(): DimensionLimits {
 /** Audio süre üst sınırı — sn cinsinden (§10.3 "Audio süre limiti"). */
 export function getMaxAudioDurationSec(): number {
   return parsePositiveIntEnv('UPLOAD_MAX_AUDIO_DURATION_SEC') ?? 1800;
+}
+
+export function getMarkerIconDimensionLimits(): DimensionLimits {
+  return {
+    minWidth: 16,
+    minHeight: 16,
+    maxWidth: 128,
+    maxHeight: 128,
+  };
 }
 
 export interface ModelStructuralLimits {

@@ -207,7 +207,7 @@ export function sanitizeModel(data: Uint8Array): SanitizeResult {
 
 /** Tür dağıtıcı — pipeline bu tek giriş noktasını çağırır. */
 export function sanitizeByKind(
-  kind: 'image' | 'poster' | 'audio' | 'model',
+  kind: 'image' | 'poster' | 'audio' | 'model' | 'marker_icon',
   data: Uint8Array,
   mime: string,
 ): Promise<SanitizeResult> | SanitizeResult {

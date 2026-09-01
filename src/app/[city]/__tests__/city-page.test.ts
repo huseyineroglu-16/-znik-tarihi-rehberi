@@ -151,9 +151,9 @@ describe('/{city} şehir ana sayfası — pozitif (spec §9.2, §13.1)', () => {
     // Panel: published rotalar içeride ama `hidden` (kapalı başlangıç)
     expect(html).toMatch(/<div[^>]*route-overlay[^>]*hidden[^>]*>/);
     expect(html).toContain('Surlar Turu');
-    // "Kendi Rotanı Oluştur" CTA'sı panel içinde → /rota/olustur
+    // "Kendi Rotanı Oluştur" CTA'sı panel içinde → buton (href yok)
     expect(html).toContain('Kendi rotanı oluştur');
-    expect(html).toContain('href="/iznik/rota/olustur"');
+    expect(html).not.toContain('href="/iznik/rota/olustur"');
     // Kapat düğmesi erişilebilir ada sahip
     expect(html).toContain('aria-label="Rota panelini kapat"');
   });

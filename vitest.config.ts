@@ -19,7 +19,6 @@ export default defineConfig({
       // Test-only değerler (32 byte hex / rastgele dize) — üretim secret'i DEĞİL.
       TOTP_SECRET_ENCRYPTION_KEY: 'ab'.repeat(32),
       CSRF_SECRET: 'test-csrf-secret-not-for-production',
-      ENABLE_DEV_TEST_CUBE: 'true',
     },
   },
 });

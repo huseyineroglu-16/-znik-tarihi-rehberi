@@ -17,6 +17,7 @@ vi.mock('@/lib/db/prisma', () => ({
     siteModel: { findFirst: vi.fn(async () => ({ id: 'public-media' })) },
     mapModel3D: { findFirst: vi.fn(async () => ({ id: 'public-media' })) },
     audio: { findFirst: vi.fn(async () => ({ id: 'public-media' })) },
+    siteCategory: { findFirst: vi.fn(async () => null) },
     auditLog: { create: vi.fn(async () => ({ id: 'audit-1' })) },
   },
 }));

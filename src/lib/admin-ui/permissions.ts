@@ -50,6 +50,21 @@ export function canPublishSites(role: AdminRole): boolean {
   return has(role, PUBLISHERS);
 }
 
+/** Eser silme (soft-delete). */
+export function canDeleteSites(role: AdminRole): boolean {
+  return has(role, ['SUPER_ADMIN', 'CONTENT_ADMIN']);
+}
+
+/** Kategori oluşturma/düzenleme. */
+export function canEditCategories(role: AdminRole): boolean {
+  return has(role, ['SUPER_ADMIN', 'CONTENT_ADMIN', 'EDITOR']);
+}
+
+/** Kategori silme (soft-delete). */
+export function canDeleteCategories(role: AdminRole): boolean {
+  return has(role, ['SUPER_ADMIN', 'CONTENT_ADMIN']);
+}
+
 /** Medya (model/ses) yükleme — §8.4 upload sözleşmesi. */
 export function canUploadMedia(role: AdminRole): boolean {
   return has(role, MEDIA_OPERATORS);

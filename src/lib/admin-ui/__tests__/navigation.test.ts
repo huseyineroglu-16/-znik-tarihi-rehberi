@@ -11,7 +11,7 @@ import {
 /**
  * Admin navigasyon testleri (spec §5.3; görev kabul kriteri 1 ve 3).
  *
- *  - Menü, §5.3'teki 17 öğeyi AYNI sırayla içerir.
+ *  - Menü, §5.3'teki 18 öğeyi AYNI sırayla içerir.
  *  - Rol bazlı görünürlük: Sponsor Manager 'Eserler'i GÖRMEZ (§5.1/§21.2),
  *    Analyst yalnızca Dashboard+Analitik, Viewer yönetim ekranlarını görmez.
  *  - Menüde görünen HER öğe gerçek bir sayfaya çözümlenir (404 link YOK).
@@ -25,6 +25,7 @@ const SPEC_53_ITEMS: ReadonlyArray<readonly [string, string]> = [
   ['Dashboard', '/admin'],
   ['Şehirler', '/admin/cities'],
   ['Eserler', '/admin/sites'],
+  ['Kategoriler', '/admin/categories'],
   ['3D Modeller', '/admin/models'],
   ['Ses Kayıtları', '/admin/audios'],
   ['Rotalar', '/admin/routes'],
@@ -68,7 +69,7 @@ describe('admin navigasyon — §5.3 birebir eşleşme', () => {
 });
 
 describe('admin navigasyon — rol bazlı menü görünürlüğü (UX)', () => {
-  it('SUPER_ADMIN tüm 17 öğeyi görür', () => {
+  it('SUPER_ADMIN tüm 18 öğeyi görür', () => {
     expect(hrefsFor('SUPER_ADMIN')).toHaveLength(SPEC_53_ITEMS.length);
   });
 

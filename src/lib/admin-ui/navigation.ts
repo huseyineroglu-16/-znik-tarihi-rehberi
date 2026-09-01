@@ -62,6 +62,11 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     roles: CONTENT_VIEWERS,
   },
   {
+    href: '/admin/categories',
+    label: 'Kategoriler',
+    roles: CONTENT_VIEWERS,
+  },
+  {
     href: '/admin/models',
     label: '3D Modeller',
     // §8.4 upload sözleşmesi: CONTENT_ADMIN|SUPER_ADMIN; Viewer read-only

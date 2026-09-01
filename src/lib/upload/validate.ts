@@ -21,10 +21,12 @@ import sharp from 'sharp';
 import { ApiError } from '@/lib/api-security/safeError';
 import {
   getImageDimensionLimits,
+  getMarkerIconDimensionLimits,
   getUploadLimits,
   getMaxAudioDurationSec,
   type UploadKind,
 } from './config';
+import type { DimensionLimits } from './config';
 import { parseAudioByMime } from './parse-audio';
 import { parseGlb, parseGltf } from './parse-model';
 
@@ -143,8 +145,9 @@ const SHARP_FORMAT_TO_MIME: Record<string, string> = {
 async function validateImage(
   data: Uint8Array,
   mime: string,
+  dimensionLimits?: DimensionLimits,
 ): Promise<Pick<ValidatedUpload, 'width' | 'height'>> {
-  const limits = getImageDimensionLimits();
+  const limits = dimensionLimits ?? getImageDimensionLimits();
   let width: number | undefined;
   let height: number | undefined;
   try {
@@ -244,6 +247,8 @@ export async function validateUpload(input: {
   let extra: Pick<ValidatedUpload, 'width' | 'height' | 'durationSec' | 'triangleCount' | 'textureCount'> = {};
   if (kind === 'image' || kind === 'poster') {
     extra = await validateImage(data, sniffed);
+  } else if (kind === 'marker_icon') {
+    extra = await validateImage(data, sniffed, getMarkerIconDimensionLimits());
   } else if (kind === 'audio') {
     extra = validateAudio(data, sniffed);
   } else {

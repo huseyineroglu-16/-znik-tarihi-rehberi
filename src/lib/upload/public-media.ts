@@ -23,7 +23,7 @@ export async function hasPublishedPublicMediaKey(key: string): Promise<boolean> 
   }
 
   const urls = Array.from(new Set([canonicalUrl, `/media/public/${key}`]));
-  const [siteModel, mapModel, audio] = await Promise.all([
+  const [siteModel, mapModel, audio, siteCategory] = await Promise.all([
     prisma.siteModel.findFirst({
       where: publishedSiteModelsWhere(undefined, { OR: urls.map((url) => ({ glbUrl: url })) }),
       select: { id: true },
@@ -36,9 +36,13 @@ export async function hasPublishedPublicMediaKey(key: string): Promise<boolean> 
       where: publishedAudiosWhere({ OR: urls.map((url) => ({ url })) }),
       select: { id: true },
     }),
+    prisma.siteCategory.findFirst({
+      where: { OR: urls.map((url) => ({ customIconUrl: url })) },
+      select: { id: true },
+    }),
   ]);
 
-  if (siteModel || mapModel || audio) return true;
+  if (siteModel || mapModel || audio || siteCategory) return true;
 
   // low-poly and poster fields are also public objects. Keep the lookup in
   // this one helper so every local public asset gets the same DB gate.

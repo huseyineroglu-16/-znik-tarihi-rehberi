@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 /**
@@ -30,7 +29,7 @@ export function RouteOverlayPanel({
   title,
   closeLabel,
   createLabel,
-  createHref,
+  onCreateRoute,
   children,
 }: {
   readonly panelId: string;
@@ -39,7 +38,7 @@ export function RouteOverlayPanel({
   readonly title: string;
   readonly closeLabel: string;
   readonly createLabel: string;
-  readonly createHref: string;
+  readonly onCreateRoute: () => void;
   readonly children: ReactNode;
 }) {
   const closeRef = useRef<HTMLButtonElement | null>(null);
@@ -88,9 +87,7 @@ export function RouteOverlayPanel({
         </div>
         <div className="route-overlay__body">{children}</div>
         <div className="route-overlay__footer">
-          <Link className="cta route-overlay__cta" href={createHref}>
-            {createLabel}
-          </Link>
+          <button type="button" className="cta route-overlay__cta" onClick={onCreateRoute} aria-haspopup="dialog">{createLabel}</button>
         </div>
       </div>
     </>

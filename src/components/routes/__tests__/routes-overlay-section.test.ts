@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
@@ -24,11 +24,14 @@ const PROPS = {
   routeTitle: 'Rotalar',
   routeCloseLabel: 'Rota panelini kapat',
   routeCreateLabel: 'Kendi rotanı oluştur',
-  routeCreateHref: '/iznik/rota/olustur',
   citySlug: 'iznik',
-  lang: 'tr',
-  defaultLang: 'tr',
-} as const;
+  lang: 'tr' as const,
+  defaultLang: 'tr' as const,
+  open: false,
+  onToggle: vi.fn(),
+  onClose: vi.fn(),
+  onCreateRoute: vi.fn(),
+};
 
 function renderSection(children: string) {
   return renderToStaticMarkup(
@@ -71,12 +74,12 @@ describe('RoutesOverlaySection — SSR (kapalı başlangıç)', () => {
     expect(html).not.toContain('route-overlay-backdrop');
   });
 
-  it('"Kendi Rotanı Oluştur" CTA’sı panel içinde, href server-side verilir', () => {
+  it('"Kendi Rotanı Oluştur" CTA’sı panel içinde, buton olarak render edilir (onCreateRoute ile)', () => {
     const html = renderSection('Rota 1');
     expect(html).toContain('Kendi rotanı oluştur');
-    expect(html).toContain('href="/iznik/rota/olustur"');
-    // CTA rota oluşturma sayfasına gider — overlay kapanır, sayfa değişir
-    expect(html).toMatch(/<a[^>]*route-overlay__cta[^>]*>/);
+    // CTA artık buton — href yok, onClick tetikler
+    expect(html).not.toContain('href="/iznik/rota/olustur"');
+    expect(html).toMatch(/<button[^>]*route-overlay__cta[^>]*>/);
   });
 
   it('kapat düğmesi erişilebilir ada sahip (aria-label)', () => {

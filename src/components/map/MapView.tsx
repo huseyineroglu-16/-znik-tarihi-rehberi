@@ -105,16 +105,6 @@ function isInternalCityPath(path: unknown, citySlug: string): path is string {
  * hash'ten türetilen SABİT palet indeksi kullanılır (CSS injection yüzeyi
  * yok). Inline style YASAK (CSP style-src 'self') — renkler globals.css'te.
  */
-function modelCategoryDotClass(category: string | undefined): string {
-  if (!category) return 'map-view__model-dot--c0';
-  let hash = 0;
-  for (let i = 0; i < category.length; i++) {
-    hash = (hash * 31 + category.charCodeAt(i)) | 0;
-  }
-  const index = Math.abs(hash) % 6;
-  return `map-view__model-dot--c${index}`;
-}
-
 export function MapView(props: MapViewProps) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -168,7 +158,6 @@ function MapCanvas({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [state, setState] = useState<LoadState>('loading');
   const [selectedModel, setSelectedModel] = useState<MapModelPlacement | null>(null);
-  const [modelsPanelOpen, setModelsPanelOpen] = useState(false);
   const [needsRecenter, setNeedsRecenter] = useState(false);
   // Harita handle'ı efektlere ref üzerinden ulaşılır — handle DDIŞARI SIZMAZ
   // (kontrat: MapView kullanıcısı yalnızca declarative props görür).
@@ -224,7 +213,6 @@ function MapCanvas({
         // Haritadaki 3D rozet tıklaması da viewer'ı açar (panel ile aynı akış).
         const unsubscribeModelClick = handle.onModelClick((model) => {
           setSelectedModel(model);
-          setModelsPanelOpen(false);
         });
         // Kullanıcı haritayı elle kaydırdığında/döndürdüğünde konum varsa "Ortala" butonunu göster
         const unsubscribeUserInteraction = handle.onUserInteraction?.(() => {
@@ -377,7 +365,7 @@ function MapCanvas({
     if (!focus.consume(true, true)) return;
     try {
       // Google Maps tarzı: kullanıcı konumuna yaklaş (rota zaten çizili).
-      handle.flyTo(userLocation.position, FOCUS_USER_LOCATION_ZOOM);
+      handle.flyTo(userLocation.position, FOCUS_USER_LOCATION_ZOOM, 45);
       setNeedsRecenter(false);
     } catch {
       // Adapter koordinatı reddederse harita düşmez (fail-safe).
@@ -442,40 +430,6 @@ function MapCanvas({
         >
           {lang === 'en' ? '🎯 Re-center' : '🎯 Ortala'}
         </button>
-      ) : null}
-
-      {models.length > 0 ? (
-        <div className="map-view__models">
-          <button
-            type="button"
-            className="map-view__models-toggle"
-            aria-expanded={modelsPanelOpen}
-            onClick={() => setModelsPanelOpen((open) => !open)}
-          >
-            {lang === 'en' ? '3D models' : '3D modeller'} ({models.length})
-          </button>
-          {modelsPanelOpen ? (
-            <ul className="map-view__models-list">
-              {models.map((model) => (
-                <li key={model.id}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedModel(model);
-                      setModelsPanelOpen(false);
-                    }}
-                  >
-                    <span
-                      className={`map-view__model-dot ${modelCategoryDotClass(model.category)}`}
-                      aria-hidden="true"
-                    />
-                    <span>{model.title ?? '3D'}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
       ) : null}
 
       {selectedModel ? (

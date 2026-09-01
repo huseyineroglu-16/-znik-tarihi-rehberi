@@ -140,23 +140,22 @@ function attr(html: string, name: string): unknown {
 }
 
 describe('buildNavigatorMapProps — harita prop’ları (saf)', () => {
-  it('POZİTİF: start VAR → rn-start markerı durak markerlarından ÖNCE', () => {
+  it('POZİTİF: start VAR → markerlar yalnız durak (rn-start YOK)', () => {
     const map = buildNavigatorMapProps({
       lang: 'tr',
       stops: STOPS,
       start: START,
       state: readyState(),
     });
+    // rn-start marker'ı kaldırıldı — başlangıç userLocation (mavi daire) ile gösterilir
     const markers = map.markers.map((m) => m.id);
-    expect(markers).toEqual([
-      'rn-start',
-      'rn-stop-s1',
-      'rn-stop-s2',
-      'rn-stop-s3',
-    ]);
+    expect(markers).not.toContain('rn-start');
+    expect(markers).toEqual(['rn-stop-s1', 'rn-stop-s2', 'rn-stop-s3']);
+    // preview'da GPS yokken sentetik userLocation (mavi daire, heading yok)
+    expect(map.userLocation).toEqual({ position: START });
   });
 
-  it('POZİTİF (start’sız akış): start YOK → rn-start markerı YOK (GPS reddi)', () => {
+  it('POZİTİF (start’sız akış): start YOK → marker sadece durak; userLocation null', () => {
     const map = buildNavigatorMapProps({
       lang: 'tr',
       stops: STOPS,
@@ -166,6 +165,8 @@ describe('buildNavigatorMapProps — harita prop’ları (saf)', () => {
     const markers = map.markers.map((m) => m.id);
     expect(markers).not.toContain('rn-start');
     expect(markers).toEqual(['rn-stop-s1', 'rn-stop-s2', 'rn-stop-s3']);
+    // start yok → sentetik userLocation da yok
+    expect(map.userLocation).toBeNull();
   });
 
   it('POZİTİF: plan hazır → rota çizgisi + fitBounds = routeBounds(plan, start)', () => {
@@ -187,7 +188,7 @@ describe('buildNavigatorMapProps — harita prop’ları (saf)', () => {
     });
   });
 
-  it('POZİTİF: plan YOK (loading) → çizgi yok, fitBounds null, odak kapalı', () => {
+  it('POZİTİF: plan YOK (loading) → çizgi yok, fitBounds null, odak kapalı, sentetik userLocation var (preview)', () => {
     const map = buildNavigatorMapProps({
       lang: 'tr',
       stops: STOPS,
@@ -197,6 +198,18 @@ describe('buildNavigatorMapProps — harita prop’ları (saf)', () => {
     expect(map.routeLines).toEqual([]);
     expect(map.fitBounds).toBeNull();
     expect(map.focusUserLocation).toBe(false);
+    // PREVIEW: start var → sentetik mavi daire
+    expect(map.userLocation).toEqual({ position: START });
+  });
+
+  it('POZİTİF: plan YOK, start YOK → userLocation null', () => {
+    const map = buildNavigatorMapProps({
+      lang: 'tr',
+      stops: STOPS,
+      start: undefined,
+      state: INITIAL_NAVIGATOR_STATE,
+    });
+    expect(map.userLocation).toBeNull();
   });
 
   it('POZİTİF: focusUserLocation YALNIZ aktif navigasyonda', () => {
@@ -257,15 +270,16 @@ describe('RouteNavigator — yüklenme (ilk render / SSR, render-prop)', () => {
     ]);
   });
 
-  it('POZİTİF: start VAR → rn-start markerı render edilir', () => {
+  it('POZİTİF: start VAR → rn-start YOK (userLocation mavi daire yeterli); userLocation snapshot’ta sentetik', () => {
     const html = renderNavigator({ start: START, includeStartKey: true });
-    const markers = attr(html, 'data-markers') as {
-      id: string;
-      kind: string;
-      icon: string | null;
-    }[];
-    expect(markers[0]).toEqual({ id: 'rn-start', kind: 'place', icon: null });
-    expect(markers).toHaveLength(4);
+    const markers = attr(html, 'data-markers') as { id: string; kind: string; icon: string | null }[];
+    const ids = markers.map((m) => m.id);
+    expect(ids).not.toContain('rn-start');
+    expect(ids).toEqual(['rn-stop-s1', 'rn-stop-s2', 'rn-stop-s3']);
+    // SSR loading durumunda userLocation snapshot'ta sentetik olarak gelir
+    const ul = attr(html, 'data-user-location') as { position: { lat: number; lng: number } } | null;
+    expect(ul).not.toBeNull();
+    if (ul) expect(ul.position).toEqual({ lat: START.lat, lng: START.lng });
   });
 });
 

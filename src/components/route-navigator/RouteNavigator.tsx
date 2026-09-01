@@ -281,18 +281,9 @@ export function buildNavigatorMapProps(input: {
   readonly start?: LatLng | undefined;
   readonly state: RouteNavigatorState;
 }): RouteNavigatorMapProps {
-  const labels = LABELS[input.lang];
   const markers: MapMarkerData[] = [];
-  if (input.start !== undefined) {
-    // GPS başlangıcı VAR → ayrı başlangıç markerı (kind 'place').
-    markers.push({
-      id: 'rn-start',
-      position: input.start,
-      title: labels.startPoint,
-      kind: 'place',
-      metadata: {},
-    });
-  }
+  // rn-start marker'ı YOK: başlangıç noktası userLocation (mavi daire) ile
+  // gösterilir veya GPS henüz yokken rotanın ilk noktası yeterlidir.
   for (const stop of input.stops) {
     markers.push({
       id: `rn-stop-${stop.id}`,
@@ -316,6 +307,8 @@ export function buildNavigatorMapProps(input: {
         ]
       : [];
 
+  // userLocation: GPS aktifse gerçek konum (heading ile — üçgen);
+  // GPS DEĞİLSE (preview/stopped) ve start varsa sentetik mavi daire (heading YOK).
   const userLocation: MapUserLocationView | null = input.state.userLocation
     ? {
         position: input.state.userLocation.position,
@@ -326,14 +319,14 @@ export function buildNavigatorMapProps(input: {
           ? { headingDeg: input.state.userLocation.headingDeg }
           : {}),
       }
-    : null;
+    : input.start !== undefined
+      ? { position: input.start } // sentetik mavi daire (heading yok)
+      : null;
 
   return {
     markers,
     routeLines,
     userLocation,
-    // Tur aşaması aktifken harita ilk konum düzeltmesinde kullanıcıya flyTo
-    // ile yaklaşır (preview'da zoom YOK — fitBounds rota ölçeğini belirler).
     focusUserLocation: input.state.navigation === 'active',
     fitBounds: routeBounds(plan, input.start),
   };

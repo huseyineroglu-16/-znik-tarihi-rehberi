@@ -60,6 +60,11 @@ export const ADMIN_API = {
   routes: '/api/admin/routes',
   route: (id: string) => `/api/admin/routes/${id}`,
 
+  // Kategoriler
+  categories: '/api/admin/categories',
+  category: (id: string) => `/api/admin/categories/${id}`,
+  categoryIcons: '/api/admin/category-icons',
+
   // QR üretimi (§8.4 POST — canonical path döner; mutlak URL ÜRETMEZ)
   qrGenerate: '/api/admin/qr/generate',
 

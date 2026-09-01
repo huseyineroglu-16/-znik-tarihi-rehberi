@@ -21,11 +21,6 @@ import type {
   Unsubscribe,
 } from '@/lib/providers/types';
 import { isAllowedCdnUrl } from '@/lib/seo/cdn-assets';
-import {
-  createProceduralCubeLayer,
-  isProceduralTestCubePlacement,
-  type ProceduralCubeLayerHandle,
-} from './procedural-cube-layer';
 
 /** Kullanıcı kuzeyi — dönen pusula ibresi için 2° eşik (1° titreşim koruması). */
 const NORTH_BEARING_THRESHOLD_DEG = 2;
@@ -91,8 +86,6 @@ interface ModelEntry {
   readonly marker: mapboxgl.Marker;
   readonly element: HTMLElement;
   readonly placement: MapModelPlacement;
-  /** Yalnız doğrulanmış category === 'test' procedural küpünde vardır. */
-  readonly layer?: ProceduralCubeLayerHandle;
 }
 
 /** Pitch aralığı (derece) — mapbox/maplibre ortak üst sınırı 85. */
@@ -108,6 +101,21 @@ const MARKER_ICON_GLYPHS: Readonly<Record<MarkerIconId, string>> = {
   cafe: '☕',
   restaurant: '🍽️',
   photo_point: '📷',
+  // category icons
+  mosque: '🕌',
+  museum: '🏛️',
+  tomb: '🪦',
+  monument: '🗿',
+  ruins: '🏚️',
+  church: '⛪',
+  hamam: '🛁',
+  bridge: '🌉',
+  tower: '🗼',
+  fountain: '⛲',
+  library: '📚',
+  madrasa: '📖',
+  bazaar: '🏪',
+  castle: '🏰',
 };
 
 const MARKER_KIND_CLASSES: Readonly<Record<MapMarkerData['kind'], string>> = {
@@ -364,7 +372,22 @@ export function createMapboxMapProvider(): MapProvider {
         const icon = document.createElement('span');
         icon.className = `map-marker__icon map-marker__icon--${iconId}`;
         icon.setAttribute('aria-hidden', 'true');
-        icon.textContent = MARKER_ICON_GLYPHS[iconId];
+
+        if (data.iconUrl) {
+          const img = document.createElement('img');
+          img.src = data.iconUrl;
+          img.alt = '';
+          img.width = 32;
+          img.height = 32;
+          img.loading = 'lazy';
+          img.className = 'map-marker__img';
+          img.setAttribute('aria-hidden', 'true');
+          img.addEventListener('error', () => { img.classList.add('map-marker__img--error'); });
+          icon.appendChild(img);
+        } else {
+          icon.textContent = MARKER_ICON_GLYPHS[iconId];
+        }
+
         element.appendChild(icon);
         // Metin ayrı child'a — CSS ::before rozetleri bozulmasın.
         const label = document.createElement('span');
@@ -415,18 +438,7 @@ export function createMapboxMapProvider(): MapProvider {
         for (const entry of models.values()) {
           const visible =
             zoom >= entry.placement.minZoom && zoom <= entry.placement.maxZoom;
-          // CSP uyumu: görünürlük class/data attribute ile CSS'te yönetilir;
-          // adapter inline style yazmaz.
           entry.element.dataset.modelVisibility = visible ? 'visible' : 'hidden';
-          if (typeof map.setLayoutProperty === 'function') {
-            if (entry.layer) {
-              map.setLayoutProperty(
-                entry.layer.layer.id,
-                'visibility',
-                visible ? 'visible' : 'none',
-              );
-            }
-          }
         }
       }
       map.on('zoom', applyModelZoomVisibility);
@@ -445,17 +457,6 @@ export function createMapboxMapProvider(): MapProvider {
         setTimeout(() => resolve(), 15_000);
       });
       assertAlive();
-
-      function removeModelLayer(layer: ProceduralCubeLayerHandle | undefined): void {
-        if (!layer) return;
-        try {
-          if (typeof map.getLayer === 'function' && map.getLayer(layer.layer.id)) {
-            map.removeLayer(layer.layer.id);
-          }
-        } finally {
-          layer.dispose();
-        }
-      }
 
       function removeRouteFromMap(id: string): void {
         const layerId = routeLayerId(id);
@@ -483,10 +484,14 @@ export function createMapboxMapProvider(): MapProvider {
       }
 
       return {
-        flyTo(center: LatLng, zoom: number): void {
-          assertAlive();
-          map.flyTo({ center: [center.lng, center.lat], zoom });
-        },
+flyTo(center: LatLng, zoom: number, pitch?: number): void {
+  assertAlive();
+  map.flyTo({
+    center: [center.lng, center.lat],
+    zoom,
+    ...(pitch !== undefined ? { pitch } : {}),
+  });
+},
 
         fitBounds(bbox: BBox, paddingPx = 40): void {
           assertAlive();
@@ -519,9 +524,6 @@ export function createMapboxMapProvider(): MapProvider {
           if (!isValidModelPlacement(model)) {
             throw new Error('mapbox: invalid model placement');
           }
-          // §10.5/§11.2: URL allowlist yalnız sandbox viewer kaynağını
-          // sınırlar. Bu adapter uploaded GLB'yi hiçbir koşulda fetch/parse
-          // etmez; URL güvenilir olsa bile Mapbox context'ine girmez.
           if (!isAllowedCdnUrl(model.glbUrl)) {
             throw new Error('mapbox: model glbUrl is outside CDN allowlist');
           }
@@ -531,33 +533,13 @@ export function createMapboxMapProvider(): MapProvider {
           const existing = models.get(model.id);
           if (existing) {
             existing.marker.remove();
-            removeModelLayer(existing.layer);
             models.delete(model.id);
-          }
-          let layer: ProceduralCubeLayerHandle | undefined;
-          if (isProceduralTestCubePlacement({ ...model })) {
-            // Yalnız sabit geometri + validated WGS84 placement; model.glbUrl
-            // bu layer'a hiç geçirilmez.
-            layer = createProceduralCubeLayer({
-              id: `model-3d-${model.id}`,
-              position: model.position,
-              rotation: model.rotation,
-              scale: model.scale,
-              altitudeOffset: model.altitudeOffset,
-              category: model.category,
-            });
-            try {
-              map.addLayer(layer.layer);
-            } catch (error) {
-              layer.dispose();
-              throw error;
-            }
           }
           const element = buildModelElement(model);
           const marker = new mapboxgl.Marker({ element })
             .setLngLat([model.position.lng, model.position.lat])
             .addTo(map);
-          models.set(model.id, { marker, element, placement: model, ...(layer ? { layer } : {}) });
+          models.set(model.id, { marker, element, placement: model });
           applyModelZoomVisibility();
         },
 
@@ -565,7 +547,6 @@ export function createMapboxMapProvider(): MapProvider {
           const entry = models.get(modelId);
           if (!entry) return;
           entry.marker.remove();
-          removeModelLayer(entry.layer);
           models.delete(modelId);
         },
 
@@ -761,7 +742,6 @@ export function createMapboxMapProvider(): MapProvider {
           markers.clear();
           for (const entry of models.values()) {
             entry.marker.remove();
-            removeModelLayer(entry.layer);
           }
           models.clear();
           for (const id of [...routeIds]) {
