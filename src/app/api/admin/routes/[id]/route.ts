@@ -18,6 +18,7 @@ import {
 } from '../../__shared__/json-fields';
 import {
   PUBLISH_ROLES,
+  ROUTE_DELETE_ROLES,
   ROUTE_READ_ROLES,
   ROUTE_TRANSLATOR_FIELDS,
   ROUTE_WRITE_ROLES,
@@ -25,12 +26,19 @@ import {
 import { validateRouteStops } from '../../__shared__/route-stops';
 
 /**
- * GET/PATCH /api/admin/routes/{id} (spec §8.4, §5.4, §7.10).
+ * GET/PATCH/DELETE /api/admin/routes/{id} (spec §8.4, §5.4, §7.10).
  *
  * PATCH: ROUTE_WRITE_ROLES + TRANSLATOR (yalnız ROUTE_TRANSLATOR_FIELDS —
  * §21.2); published geçişi PUBLISH_ROLES; published=true için description
  * (body'deki veya mevcut) ZORUNLU (§5.4); stops tamamen değiştirilir
  * (deleteMany + createMany) ve aynı-şehir + sıralı order doğrulanır.
+ *
+ * DELETE: ROUTE_DELETE_ROLES (Editor silemez — §5.1); duraklar açıkça
+ * silinir (RouteStop'ta cascade YOK) + şablon silinir — ikisi TEK
+ * $transaction içinde (atomik; şablon silme başarısızsa durak silinmesi
+ * geri alınır); delete audit yazılamazsa şablon + duraklar best-effort
+ * GERİ YÜKLENİR (fail-closed; geri yükleme hatası console.error izi
+ * bırakır ve orijinal updatedAt korunur).
  */
 
 const TRANSPORT_MODES = ['walking', 'car', 'bike'] as const;
@@ -253,7 +261,7 @@ export const PATCH = withApiHandler<{ id: string }>(
           details: { fields: [{ field: 'transport', reason: 'walking|car|bike bekleniyor' }] },
         });
       }
-      data.transport = transport as TransportMode;
+      data.transport = transport.toUpperCase() as TransportMode;
     }
 
     const durationMin = optionalInt(body, 'durationMin', { min: 1, max: 1440 });
@@ -394,5 +402,110 @@ export const PATCH = withApiHandler<{ id: string }>(
     }
 
     return NextResponse.json({ id: route.id });
+  },
+);
+
+export const DELETE = withApiHandler<{ id: string }>(
+  { rateLimit: 'adminMutation', methods: ['DELETE'] },
+  async ({ request, params, requestContext }) => {
+    const id = validateDbId(params.id, 'id');
+    const route = await loadRoute(id);
+    if (!route) throw new ApiError('NOT_FOUND', 'Rota bulunamadı.');
+
+    // Editor silemez (§5.1) — ROUTE_DELETE_ROLES.
+    const auth = await requireRole(request, ROUTE_DELETE_ROLES, {
+      mutation: true,
+      cityId: route.cityId,
+    });
+    if (!auth.ok) {
+      const error = requireRoleErrorResponse(auth);
+      return NextResponse.json(error.body, { status: error.status });
+    }
+
+    // Fail-closed geri yükleme (audit başarısızsa) için tam satır anlık
+    // görüntüsü — ROUTE_SELECT geometry/createdBy/updatedBy içermez.
+    const snapshot = await prisma.routeTemplate.findUnique({
+      where: { id },
+      include: { stops: true },
+    });
+    if (!snapshot) throw new ApiError('NOT_FOUND', 'Rota bulunamadı.');
+
+    // RouteStop'ta cascade YOK — duraklar önce açıkça silinir, sonra şablon.
+    // Tek $transaction: şablon silme başarısız olursa durak silinmesi de
+    // geri alınır (atomik — durakların sessizce kaybolması önlenir).
+    await prisma.$transaction([
+      prisma.routeStop.deleteMany({ where: { routeId: route.id } }),
+      prisma.routeTemplate.delete({ where: { id: route.id } }),
+    ]);
+
+    // ---- DELETE audit (fail-closed) ----
+    const audit = await writeAuditLog({
+      actorId: auth.session.adminUserId,
+      action: AUDIT_ACTIONS.DELETE,
+      entityType: 'route',
+      entityId: route.id,
+      cityId: route.cityId,
+      beforeData: {
+        slug: route.slug,
+        published: route.published,
+        stopCount: route.stops.length,
+      },
+      ipAddress: requestContext.ipAddress,
+      userAgent: requestContext.userAgent,
+      requestId: requestContext.requestId,
+      result: 'success',
+    });
+    if (!audit.ok) {
+      // Fail-closed: şablon orijinal alanları + durakları ile geri döner
+      // (best-effort — PATCH geri yükleme üslubu). Geri yükleme hatası
+      // sessizce yutulMAZ: yapılandırılmış iz bırakır (id/slug — hassas
+      // veri yok) ki izleme/altyapı fark edebilsin. Eşzamanlı create slug
+      // çakışması yaratabilir; best-effort kabul edilir, retry EKLENMEZ.
+      await prisma.routeTemplate
+        .create({
+          data: {
+            id: snapshot.id,
+            cityId: snapshot.cityId,
+            slug: snapshot.slug,
+            name: snapshot.name as object,
+            description: snapshot.description ?? Prisma.JsonNull,
+            theme: snapshot.theme,
+            transport: snapshot.transport,
+            durationMin: snapshot.durationMin,
+            difficulty: snapshot.difficulty,
+            accessible: snapshot.accessible,
+            featured: snapshot.featured,
+            published: snapshot.published,
+            publishedAt: snapshot.publishedAt,
+            geometry: snapshot.geometry ?? Prisma.JsonNull,
+            createdBy: snapshot.createdBy,
+            updatedBy: snapshot.updatedBy,
+            createdAt: snapshot.createdAt,
+            // @updatedAt otomatik üretimi yerine orijinal değer — sadakat.
+            updatedAt: snapshot.updatedAt,
+            stops: {
+              create: snapshot.stops.map((stop) => ({
+                id: stop.id,
+                siteId: stop.siteId,
+                placeId: stop.placeId,
+                photoPointId: stop.photoPointId,
+                order: stop.order,
+                ...(stop.visitTimeMin !== null ? { visitTimeMin: stop.visitTimeMin } : {}),
+                ...(stop.note !== null ? { note: stop.note as object } : {}),
+              })),
+            },
+          },
+        })
+        .catch((error: unknown) => {
+          console.error('[route-delete] restore failed', {
+            id: route.id,
+            slug: route.slug,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        });
+      throw new ApiError('INTERNAL_ERROR', 'Rota silinemedi.');
+    }
+
+    return NextResponse.json({ id: route.id, deleted: true });
   },
 );

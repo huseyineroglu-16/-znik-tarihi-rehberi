@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import type { ReactNode } from 'react';
 import type {
   LanguageCode,
   LatLng,
@@ -10,12 +9,24 @@ import type {
 } from '@/lib/providers/types';
 import {
   type RouteBuilderSite,
+  type UserRouteDraft,
+  type NavigatorSession,
   mergeRouteMarkers,
+  resolveStart,
 } from '@/components/route-builder/RouteBuilderClient';
+import type { NavigatorStop } from '@/components/route-navigator/navigator-core';
 import { RouteBuilderClient } from '@/components/route-builder/RouteBuilderClient';
+import { RouteNavigator } from '@/components/route-navigator/RouteNavigator';
 import { MapView } from '@/components/map/MapView';
 import { RoutesOverlaySection } from '@/components/routes/RoutesOverlaySection';
-import { createMapExtrasStore } from '@/lib/map/extras-store';
+import {
+  PredefinedRouteList,
+  fetchRouteDetail,
+  stopsToNavigatorStops,
+} from '@/components/routes/PredefinedRouteList';
+import { UserRouteList, type SavedUserRoute } from '@/components/routes/UserRouteList';
+import type { PublicRouteListItem } from '@/lib/api/public-queries';
+import { createMapExtrasStore, EMPTY_EXTRAS } from '@/lib/map/extras-store';
 import type { MapExtrasStore } from '@/lib/map/extras-store';
 
 export interface CityOverlayHostProps {
@@ -31,7 +42,7 @@ export interface CityOverlayHostProps {
   readonly routeTitle: string;
   readonly routeCloseLabel: string;
   readonly routeCreateLabel: string;
-  readonly children: ReactNode;
+  readonly publishedRoutes: readonly PublicRouteListItem[];
 }
 
 export function CityOverlayHost({
@@ -47,10 +58,23 @@ export function CityOverlayHost({
   routeTitle,
   routeCloseLabel,
   routeCreateLabel,
-  children,
+  publishedRoutes,
 }: CityOverlayHostProps) {
   const [routesOpen, setRoutesOpen] = useState(false);
   const [builderOpen, setBuilderOpen] = useState(false);
+
+  /**
+   * Geçici kullanıcı rotaları ("Rotalarım") — YALNIZCA bellek-içi React
+   * state (spec §16.2): rota seçimi/koordinatları localStorage/
+   * sessionStorage/URL/DB/analytics/log'a ASLA yazılmaz; sayfa yenilendiğinde
+   * liste otomatik boşalır (ürün + gizlilik gereği). SW cache'e girmez.
+   */
+  const [userRoutes, setUserRoutes] = useState<SavedUserRoute[]>([]);
+  const userRouteSeqRef = useRef(0);
+
+  // Ön tanımlı rota navigasyon oturumu (tek state — preview yok, direkt RouteNavigator)
+  const [navSession, setNavSession] = useState<NavigatorSession | null>(null);
+  const [navLoading, setNavLoading] = useState(false);
 
   const storeRef = useRef<MapExtrasStore | null>(null);
   if (storeRef.current === null) {
@@ -66,8 +90,10 @@ export function CityOverlayHost({
 
   const handleToggleRoutes = useCallback(() => {
     setBuilderOpen(false);
+    setNavSession(null);
+    store.setState(EMPTY_EXTRAS);
     setRoutesOpen((prev) => !prev);
-  }, []);
+  }, [store]);
 
   const handleCloseRoutes = useCallback(() => {
     setRoutesOpen(false);
@@ -82,21 +108,66 @@ export function CityOverlayHost({
     setBuilderOpen(false);
   }, []);
 
+  /** Builder'dan geçici rota kaydı — bellek-içi listeye ekler (GPS yok). */
+  const handleSaveUserRoute = useCallback((draft: UserRouteDraft) => {
+    userRouteSeqRef.current += 1;
+    const saved: SavedUserRoute = {
+      id: `user-route-${userRouteSeqRef.current}`,
+      name: draft.name,
+      stops: draft.stops,
+      transportMode: draft.transportMode,
+    };
+    setUserRoutes((prev) => [...prev, saved]);
+  }, []);
+
+  /** "Sil": kaydı yalnız bellek-içi state'ten kaldırır. */
+  const handleRemoveUserRoute = useCallback((id: string) => {
+    setUserRoutes((prev) => prev.filter((route) => route.id !== id));
+  }, []);
+
+  // ─── Ön tanımlı rota: direkt RouteNavigator mount ───
+
+  /** "Bu rotayı başlat" → rota detayını yükle, GPS al, RouteNavigator mount (kendi akışını yönetir). */
+  const handleStartPredefinedRoute = useCallback(async (routeSlug: string) => {
+    setRoutesOpen(false);
+    setNavLoading(true);
+
+    const detail = await fetchRouteDetail(citySlug, routeSlug, lang);
+    if (!detail || detail.stops.length < 2) {
+      setNavLoading(false);
+      return;
+    }
+
+    const resolution = await resolveStart();
+    setNavSession({
+      stops: stopsToNavigatorStops(detail.stops),
+      transportMode: detail.transport.toLowerCase() as 'walking' | 'car' | 'bike',
+      ...(resolution.kind === 'located' ? { start: resolution.start } : {}),
+      locationFallback: resolution.kind === 'fallback',
+    });
+    setNavLoading(false);
+  }, [citySlug, lang]);
+
+  /** Navigasyon çıkış. */
+  const handleNavExit = useCallback(() => {
+    setNavSession(null);
+    store.setState(EMPTY_EXTRAS);
+    setRoutesOpen(true);
+  }, [store]);
+
   useEffect(() => {
-    if (!routesOpen && !builderOpen) return;
+    if (!routesOpen && !builderOpen && !navSession) return;
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      if (builderOpen) {
-        handleCloseBuilder();
-      } else if (routesOpen) {
-        handleCloseRoutes();
-      }
+      if (builderOpen) handleCloseBuilder();
+      else if (navSession) handleNavExit();
+      else if (routesOpen) handleCloseRoutes();
     };
 
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [routesOpen, builderOpen, handleCloseRoutes, handleCloseBuilder]);
+  }, [routesOpen, builderOpen, navSession, handleCloseBuilder, handleCloseRoutes, handleNavExit]);
 
   return (
     <>
@@ -126,9 +197,56 @@ export function CityOverlayHost({
         open={routesOpen}
         onToggle={handleToggleRoutes}
         onClose={handleCloseRoutes}
+        userRoutesSection={
+          <UserRouteList
+            routes={userRoutes}
+            citySlug={citySlug}
+            lang={lang}
+            approximate={approximate}
+            center={center}
+            zoom={zoom}
+            onRemove={handleRemoveUserRoute}
+          />
+        }
       >
-        {children}
+        <PredefinedRouteList
+          routes={publishedRoutes}
+          citySlug={citySlug}
+          lang={lang}
+          onPreviewRoute={handleStartPredefinedRoute}
+        />
       </RoutesOverlaySection>
+
+      {/* Ön tanımlı rota: yükleme */}
+      {navLoading ? (
+        <div className="route-builder-overlay">
+          <div className="route-builder-backdrop" aria-hidden="true" />
+          <div className="route-optimize-loading">
+            <p>{lang === 'en' ? 'Loading route…' : 'Rota hazırlanıyor…'}</p>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Navigasyon oturumu — RouteNavigator (kendi overlay + panel + store'a yazar) */}
+      {navSession ? (
+        <RouteNavigator
+          citySlug={citySlug}
+          lang={lang}
+          stops={navSession.stops}
+          {...(navSession.start !== undefined ? { start: navSession.start } : {})}
+          transportMode={navSession.transportMode}
+          approximate={approximate}
+          locationFallback={navSession.locationFallback}
+          onExit={handleNavExit}
+        >
+          {store
+            ? (mapProps) => {
+                store.setState(mapProps);
+                return null;
+              }
+            : undefined}
+        </RouteNavigator>
+      ) : null}
 
       {builderOpen ? (
         <RouteBuilderClient
@@ -143,6 +261,7 @@ export function CityOverlayHost({
           embedded={{
             store,
             onClose: handleCloseBuilder,
+            onSaveRoute: handleSaveUserRoute,
           }}
         />
       ) : null}

@@ -7,7 +7,6 @@ import { resolveTranslation } from '@/lib/i18n/translations';
 import { SUPPORTED_LANGUAGES } from '@/lib/i18n/languages';
 import { buildPageMetadata, languageUrl } from '@/lib/seo/page-metadata';
 import { resolveCityPageContext } from '@/lib/pages/city-context';
-import { RouteCard } from '@/components/cards/RouteCard';
 import { CityQuickActions } from '@/components/CityQuickActions';
 import { listPublishedSites } from '@/lib/api/public-queries';
 import { resolveRoutingProviderKind } from '@/lib/routing/provider-kind';
@@ -103,26 +102,8 @@ return (
         routeTitle={lang === 'en' ? 'Routes' : 'Rotalar'}
         routeCloseLabel={lang === 'en' ? 'Close routes panel' : 'Rota panelini kapat'}
         routeCreateLabel={lang === 'en' ? 'Create your own route' : 'Kendi rotanı oluştur'}
-      >
-        {routes.length === 0 ? (
-          <p className="empty-state">
-            {lang === 'en' ? 'No routes yet.' : 'Henüz rota yok.'}
-          </p>
-        ) : (
-          <ul className="card-list">
-            {routes.map((route) => (
-              <li key={route.slug}>
-                <RouteCard
-                  route={route}
-                  citySlug={cityRecord.slug}
-                  lang={lang}
-                  defaultLang={defaultLang}
-                />
-              </li>
-            ))}
-          </ul>
-        )}
-      </CityOverlayHost>
+        publishedRoutes={routes}
+      />
 
       {/* Küçük yüzen cam header: şehir adı + dil seçici (whitelist diller) */}
       <header className="city-home__header">

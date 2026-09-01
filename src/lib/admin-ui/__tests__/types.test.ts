@@ -4,6 +4,7 @@ import {
   extractPagination,
   toAdminAuditLogRow,
   toAdminMediaRow,
+  toAdminRouteRow,
 } from '../types';
 
 /**
@@ -112,5 +113,55 @@ describe('satır DTO\'ları — savunmacı alan okuma', () => {
     expect(row?.published).toBe(true);
     expect(row?.moderationStatus).toBe('APPROVED');
     expect(toAdminMediaRow({ id: '' })).toBeNull();
+  });
+
+  it('toAdminRouteRow ROUTE_LIST_SELECT şeklini okur (name/tr, _count.stops)', () => {
+    const row = toAdminRouteRow({
+      id: 'route-1',
+      cityId: 'city-1',
+      slug: 'bizans-maketleri',
+      name: { tr: 'Bizans Maketleri', en: 'Byzantine Models' },
+      theme: 'tarih',
+      transport: 'walking',
+      durationMin: 90,
+      difficulty: 'orta',
+      accessible: true,
+      featured: false,
+      published: true,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-02-01T00:00:00.000Z',
+      _count: { stops: 4 },
+    });
+    expect(row).not.toBeNull();
+    expect(row?.name).toBe('Bizans Maketleri');
+    expect(row?.cityId).toBe('city-1');
+    expect(row?.theme).toBe('tarih');
+    expect(row?.transport).toBe('walking');
+    expect(row?.durationMin).toBe(90);
+    expect(row?.published).toBe(true);
+    expect(row?.stopCount).toBe(4);
+  });
+
+  it('toAdminRouteRow savunmacı: null/theme, _count eksik, bozuk satır', () => {
+    const sparse = toAdminRouteRow({
+      id: 'route-2',
+      slug: 'sipahiler',
+      name: { en: 'Sipahis' },
+      transport: 'BIKE',
+    });
+    expect(sparse).not.toBeNull();
+    expect(sparse?.theme).toBeNull();
+    expect(sparse?.durationMin).toBeNull();
+    expect(sparse?.difficulty).toBeNull();
+    expect(sparse?.cityId).toBeNull();
+    expect(sparse?.published).toBe(false);
+    expect(sparse?.stopCount).toBe(0);
+    // transport default'u normalize edilir (ListManager .toLowerCase() kullanır)
+    expect(sparse?.transport).toBe('BIKE');
+    // id/slug zorunlu — eksikse null (veri UYDURULMAZ)
+    expect(toAdminRouteRow({ id: '', slug: 'x' })).toBeNull();
+    expect(toAdminRouteRow({ id: 'x', slug: '' })).toBeNull();
+    expect(toAdminRouteRow('garbage')).toBeNull();
+    expect(toAdminRouteRow({ id: 'x', slug: 'y', _count: 'bozuk' })?.stopCount).toBe(0);
   });
 });

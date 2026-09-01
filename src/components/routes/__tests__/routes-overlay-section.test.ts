@@ -87,4 +87,31 @@ describe('RoutesOverlaySection — SSR (kapalı başlangıç)', () => {
     expect(html).toContain('aria-label="Rota panelini kapat"');
     expect(html).toContain('route-overlay__close');
   });
+
+  it('POZİTİF: userRoutesSection (Rotalarım — client state) panel içinde, server children’ın ÖNÜNDE render edilir', () => {
+    const html = renderToStaticMarkup(
+      createElement(RoutesOverlaySection, {
+        ...PROPS,
+        children: 'Surlar Turu',
+        userRoutesSection: createElement(
+          'section',
+          { 'aria-label': 'Rotalarım' },
+          'Rotalarım: Göl Turu',
+        ),
+      }),
+    );
+    // Her iki bölüm de panel gövdesinde
+    expect(html).toContain('Rotalarım: Göl Turu');
+    expect(html).toContain('Surlar Turu');
+    // Kullanıcı rotaları bölümü, published (server children) listeden ÖNCE
+    expect(html.indexOf('Rotalarım: Göl Turu')).toBeLessThan(
+      html.indexOf('Surlar Turu'),
+    );
+  });
+
+  it('NEGATİF: userRoutesSection verilmediğinde panel children akışı DEĞİŞMEZ (regression)', () => {
+    const html = renderSection('Surlar Turu');
+    expect(html).toContain('Surlar Turu');
+    expect(html).not.toContain('Rotalarım');
+  });
 });

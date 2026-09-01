@@ -18,6 +18,7 @@ import type { AdminRole } from '@prisma/client';
  */
 
 const SITE_AUTHORS: readonly AdminRole[] = ['SUPER_ADMIN', 'CONTENT_ADMIN', 'EDITOR'];
+const ROUTE_AUTHORS: readonly AdminRole[] = ['SUPER_ADMIN', 'CONTENT_ADMIN', 'EDITOR'];
 const PUBLISHERS: readonly AdminRole[] = ['SUPER_ADMIN', 'CONTENT_ADMIN'];
 const MEDIA_OPERATORS: readonly AdminRole[] = ['SUPER_ADMIN', 'CONTENT_ADMIN'];
 const PLACE_MANAGERS: readonly AdminRole[] = ['SUPER_ADMIN', 'CONTENT_ADMIN', 'SPONSOR_MANAGER'];
@@ -52,6 +53,34 @@ export function canPublishSites(role: AdminRole): boolean {
 
 /** Eser silme (soft-delete). */
 export function canDeleteSites(role: AdminRole): boolean {
+  return has(role, ['SUPER_ADMIN', 'CONTENT_ADMIN']);
+}
+
+/**
+ * Rota (RouteTemplate) oluşturma/düzenleme — çeviri DIŞI alanlar
+ * (§5.4 "Rota Yönetimi"; ROUTE_WRITE_ROLES aynası: Editor dahil).
+ */
+export function canEditRouteMetadata(role: AdminRole): boolean {
+  return has(role, ROUTE_AUTHORS);
+}
+
+/**
+ * Rota çeviri alanlarını düzenleyebilir (§21.2 ROUTE_TRANSLATOR_FIELDS:
+ * yalnız name/description). Translator için formdaki diğer alanlar
+ * (duraklar dahil) disabled olur; sunucu translation-dışı değişikliği
+ * reddeder ve FAILED_AUTHORIZATION audit yazar.
+ */
+export function canEditRouteTranslations(role: AdminRole): boolean {
+  return has(role, [...ROUTE_AUTHORS, 'TRANSLATOR']);
+}
+
+/** Rota publish/unpublish (§5.2: Editor publish edemez; PUBLISH_ROLES). */
+export function canPublishRoutes(role: AdminRole): boolean {
+  return has(role, PUBLISHERS);
+}
+
+/** Rota silme (ROUTE_DELETE_ROLES — Editor silemez, §5.1). */
+export function canDeleteRoutes(role: AdminRole): boolean {
   return has(role, ['SUPER_ADMIN', 'CONTENT_ADMIN']);
 }
 

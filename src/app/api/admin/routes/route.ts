@@ -155,7 +155,7 @@ export const POST = withApiHandler(
         details: { fields: [{ field: 'transport', reason: 'walking|car|bike bekleniyor' }] },
       });
     }
-    const transport = transportRaw as TransportMode;
+    const transport = transportRaw.toUpperCase() as TransportMode;
     const durationMin = optionalInt(body, 'durationMin', { min: 1, max: 1440 });
     const difficulty = optionalBoundedString(body, 'difficulty', { max: 20 });
     const accessible = optionalBoolean(body, 'accessible') ?? false;

@@ -86,6 +86,10 @@ function asOptionalString(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null;
 }
 
+function asOptionalNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
 /** Eser liste satırı (GET /api/admin/sites — sözleşme beklemede, savunmacı). */
 export interface AdminSiteRow {
   id: string;
@@ -112,6 +116,54 @@ export function toAdminSiteRow(item: unknown): AdminSiteRow | null {
     category: asString(record.category),
     published: asBoolean(record.published),
     moderationStatus: asString(record.moderationStatus) || 'UNKNOWN',
+    updatedAt: asString(record.updatedAt),
+  };
+}
+
+/**
+ * Rota liste satırı (GET /api/admin/routes → `{ routes, pagination }`;
+ * alanlar ROUTE_LIST_SELECT ile birebir — §7.10 RouteTemplate).
+ */
+export interface AdminRouteRow {
+  id: string;
+  slug: string;
+  name: string;
+  cityId: string | null;
+  theme: string | null;
+  transport: string;
+  durationMin: number | null;
+  difficulty: string | null;
+  accessible: boolean;
+  featured: boolean;
+  published: boolean;
+  stopCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export function toAdminRouteRow(item: unknown): AdminRouteRow | null {
+  if (item === null || typeof item !== 'object') return null;
+  const record = item as Record<string, unknown>;
+  const id = asString(record.id);
+  const slug = asString(record.slug);
+  if (id.length === 0 || slug.length === 0) return null;
+  const countRecord = (record._count !== null && typeof record._count === 'object')
+    ? (record._count as Record<string, unknown>)
+    : {};
+  return {
+    id,
+    slug,
+    name: displayTranslation(record.name),
+    cityId: asOptionalString(record.cityId),
+    theme: asOptionalString(record.theme),
+    transport: asString(record.transport) || 'walking',
+    durationMin: asOptionalNumber(record.durationMin),
+    difficulty: asOptionalString(record.difficulty),
+    accessible: asBoolean(record.accessible),
+    featured: asBoolean(record.featured),
+    published: asBoolean(record.published),
+    stopCount: asOptionalNumber(countRecord.stops) ?? 0,
+    createdAt: asString(record.createdAt),
     updatedAt: asString(record.updatedAt),
   };
 }

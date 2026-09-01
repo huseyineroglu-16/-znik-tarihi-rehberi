@@ -11,12 +11,14 @@ vi.mock('@/lib/db/prisma', () => ({
     adminSession: { findUnique: vi.fn(), update: vi.fn() },
     adminUserCityAccess: { findUnique: vi.fn(), findMany: vi.fn() },
     auditLog: { create: vi.fn() },
+    // DELETE atomik silme (array form) — mock sırayla işletir.
+    $transaction: vi.fn(),
   },
 }));
 
 import { prisma } from '@/lib/db/prisma';
 import { GET as listRoutes, POST as createRoute } from '@/app/api/admin/routes/route';
-import { GET as getRoute, PATCH as patchRoute } from '@/app/api/admin/routes/[id]/route';
+import { GET as getRoute, PATCH as patchRoute, DELETE as deleteRoute } from '@/app/api/admin/routes/[id]/route';
 import { resetRateLimitStoreForTests } from '@/lib/api-security/rate-limit';
 import {
   buildSessionRecord,
@@ -42,11 +44,15 @@ const sessionUpdate = vi.mocked(prisma.adminSession.update);
 const cityAccessFindUnique = vi.mocked(prisma.adminUserCityAccess.findUnique);
 const accessFindMany = vi.mocked(prisma.adminUserCityAccess.findMany);
 const auditCreate = vi.mocked(prisma.auditLog.create);
+const prismaTransaction = vi.mocked(prisma.$transaction);
 
 const CITY_ID = '11111111-1111-4111-8111-111111111111';
 const ROUTE_ID = '55555555-5555-4555-8555-555555555555';
 const SITE_ID = '22222222-2222-4222-8222-222222222222';
 const PLACE_ID = '33333333-3333-4333-8333-333333333333';
+
+const ROUTE_CREATED_AT = new Date('2026-01-01T00:00:00.000Z');
+const ROUTE_UPDATED_AT = new Date('2026-06-15T12:00:00.000Z');
 
 function validRouteBody(overrides: Record<string, unknown> = {}) {
   return JSON.stringify({
@@ -77,6 +83,8 @@ function routeRecord(overrides: Record<string, unknown> = {}) {
     featured: false,
     published: false,
     publishedAt: null,
+    createdAt: ROUTE_CREATED_AT,
+    updatedAt: ROUTE_UPDATED_AT,
     stops: [
       { id: 'stop-1', siteId: SITE_ID, placeId: null, photoPointId: null, order: 0, visitTimeMin: null, note: null },
     ],
@@ -125,6 +133,40 @@ describe('GET/POST /api/admin/routes (spec §8.4, §5.4, §7.10)', () => {
       routeCtx({}),
     );
     expect(response.status).toBe(401);
+  });
+
+  it('GET: cityAccess kapsamı — kapsam dışı cityId → 403; liste where kapsamla sınırlı; geçersiz cityId → 400 (§21.2)', async () => {
+    sessionFindUnique.mockResolvedValue(buildSessionRecord({ role: 'EDITOR' }) as never);
+    const OTHER_CITY_ID = '99999999-9999-4999-8999-999999999999';
+
+    // Kapsam DIŞI şehir filtresi → 403; DB listesi SORGULANMAZ
+    const forbiddenResponse = await listRoutes(
+      makeAdminGetRequest(`/api/admin/routes?cityId=${OTHER_CITY_ID}`),
+      routeCtx({}),
+    );
+    expect(forbiddenResponse.status).toBe(403);
+    expect(routeFindMany).not.toHaveBeenCalled();
+
+    // Geçersiz cityId biçimi → 400 (validateDbId)
+    const invalidResponse = await listRoutes(
+      makeAdminGetRequest('/api/admin/routes?cityId=not-an-id'),
+      routeCtx({}),
+    );
+    expect(invalidResponse.status).toBe(400);
+
+    // Filtresiz liste → where cityId IN (erişilen şehirler) — erişilmeyen
+    // şehrin rotaları listeye SIZMAZ
+    const scopedResponse = await listRoutes(
+      makeAdminGetRequest('/api/admin/routes'),
+      routeCtx({}),
+    );
+    expect(scopedResponse.status).toBe(200);
+    expect(routeFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { cityId: { in: [CITY_ID] } } }),
+    );
+    expect(routeCount).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { cityId: { in: [CITY_ID] } } }),
+    );
   });
 
   it('POST: geçerli gövde → 201 + create audit; duraklar doğrulandı', async () => {
@@ -494,6 +536,200 @@ describe('GET/PATCH /api/admin/routes/{id} (spec §8.4, §5.4, §7.10)', () => {
     expect(routeUpdate).toHaveBeenCalledTimes(2);
     expect(stopDeleteMany).toHaveBeenCalledTimes(2); // değiştirme + rollback temizliği
     expect(stopCreateMany).toHaveBeenCalledTimes(2); // yeni + eski durakların geri yüklenmesi
+    consoleSpy.mockRestore();
+  });
+});
+
+describe('DELETE /api/admin/routes/{id} (spec §8.4, §5.4, §7.10)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetRateLimitStoreForTests();
+    auditCreate.mockResolvedValue({} as never);
+    sessionFindUnique.mockResolvedValue(buildSessionRecord({ role: 'SUPER_ADMIN' }) as never);
+    sessionUpdate.mockResolvedValue({} as never);
+    cityAccessFindUnique.mockResolvedValue({ cityId: CITY_ID } as never);
+    routeFindUnique.mockResolvedValue(routeRecord() as never);
+    routeCreate.mockResolvedValue({} as never);
+    routeUpdate.mockResolvedValue({} as never);
+    routeDelete.mockResolvedValue({} as never);
+    stopDeleteMany.mockResolvedValue({ count: 0 } as never);
+    stopCreateMany.mockResolvedValue({ count: 0 } as never);
+    // $transaction (array form): gerçek Prisma gibi operasyonları sırayla
+    // işletir — bir operasyon reddederse tüm transaction reddedilir.
+    prismaTransaction.mockImplementation(
+      (async (operations: Array<Promise<unknown>>) => {
+        const results: unknown[] = [];
+        for (const operation of operations) results.push(await operation);
+        return results;
+      }) as never,
+    );
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('DELETE: SUPER_ADMIN rota + durakları siler; delete audit yazılır', async () => {
+    const response = await deleteRoute(
+      makeAdminRequest(`/api/admin/routes/${ROUTE_ID}`, { method: 'DELETE' }),
+      ID_CTX,
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { id: string; deleted: boolean };
+    expect(body).toEqual({ id: ROUTE_ID, deleted: true });
+    expect(stopDeleteMany).toHaveBeenCalledWith({ where: { routeId: ROUTE_ID } });
+    expect(routeDelete).toHaveBeenCalledWith({ where: { id: ROUTE_ID } });
+    expect(auditEntries()).toContainEqual(
+      expect.objectContaining({ action: 'delete', entityType: 'route', result: 'success' }),
+    );
+  });
+
+  it('DELETE: CONTENT_ADMIN de silebilir → 200', async () => {
+    sessionFindUnique.mockResolvedValue(buildSessionRecord({ role: 'CONTENT_ADMIN' }) as never);
+    const response = await deleteRoute(
+      makeAdminRequest(`/api/admin/routes/${ROUTE_ID}`, { method: 'DELETE' }),
+      ID_CTX,
+    );
+    expect(response.status).toBe(200);
+    expect(routeDelete).toHaveBeenCalledWith({ where: { id: ROUTE_ID } });
+  });
+
+  it('DELETE: EDITOR silemez → 403 (§5.1)', async () => {
+    sessionFindUnique.mockResolvedValue(buildSessionRecord({ role: 'EDITOR' }) as never);
+    const response = await deleteRoute(
+      makeAdminRequest(`/api/admin/routes/${ROUTE_ID}`, { method: 'DELETE' }),
+      ID_CTX,
+    );
+    expect(response.status).toBe(403);
+    expect(stopDeleteMany).not.toHaveBeenCalled();
+    expect(routeDelete).not.toHaveBeenCalled();
+  });
+
+  it('DELETE: TRANSLATOR/VIEWER/ANALYST/SPONSOR_MANAGER → 403', async () => {
+    for (const role of ['TRANSLATOR', 'VIEWER', 'ANALYST', 'SPONSOR_MANAGER'] as const) {
+      sessionFindUnique.mockResolvedValue(buildSessionRecord({ role }) as never);
+      const response = await deleteRoute(
+        makeAdminRequest(`/api/admin/routes/${ROUTE_ID}`, { method: 'DELETE' }),
+        ID_CTX,
+      );
+      expect(response.status).toBe(403);
+    }
+    expect(stopDeleteMany).not.toHaveBeenCalled();
+    expect(routeDelete).not.toHaveBeenCalled();
+  });
+
+  it('DELETE: oturumsuz → 401; CSRF yok/yanlış → 403', async () => {
+    const unauthResponse = await deleteRoute(
+      makeAdminRequest(`/api/admin/routes/${ROUTE_ID}`, { method: 'DELETE', session: false }),
+      ID_CTX,
+    );
+    expect(unauthResponse.status).toBe(401);
+
+    const missingCsrfResponse = await deleteRoute(
+      makeAdminRequest(`/api/admin/routes/${ROUTE_ID}`, { method: 'DELETE', csrf: 'missing' }),
+      ID_CTX,
+    );
+    expect(missingCsrfResponse.status).toBe(403);
+
+    const wrongCsrfResponse = await deleteRoute(
+      makeAdminRequest(`/api/admin/routes/${ROUTE_ID}`, { method: 'DELETE', csrf: 'wrong' }),
+      ID_CTX,
+    );
+    expect(wrongCsrfResponse.status).toBe(403);
+    expect(stopDeleteMany).not.toHaveBeenCalled();
+    expect(routeDelete).not.toHaveBeenCalled();
+  });
+
+  it('DELETE: cityAccess dışındaki CONTENT_ADMIN → 403', async () => {
+    sessionFindUnique.mockResolvedValue(buildSessionRecord({ role: 'CONTENT_ADMIN' }) as never);
+    cityAccessFindUnique.mockResolvedValue(null as never);
+    const response = await deleteRoute(
+      makeAdminRequest(`/api/admin/routes/${ROUTE_ID}`, { method: 'DELETE' }),
+      ID_CTX,
+    );
+    expect(response.status).toBe(403);
+    expect(stopDeleteMany).not.toHaveBeenCalled();
+    expect(routeDelete).not.toHaveBeenCalled();
+  });
+
+  it('DELETE: geçersiz id → 400', async () => {
+    const response = await deleteRoute(
+      makeAdminRequest('/api/admin/routes/not-an-id', { method: 'DELETE' }),
+      routeCtx({ id: 'not-an-id' }),
+    );
+    expect(response.status).toBe(400);
+    expect(routeDelete).not.toHaveBeenCalled();
+  });
+
+  it('DELETE: olmayan rota → 404', async () => {
+    routeFindUnique.mockResolvedValue(null as never);
+    const response = await deleteRoute(
+      makeAdminRequest(`/api/admin/routes/${ROUTE_ID}`, { method: 'DELETE' }),
+      ID_CTX,
+    );
+    expect(response.status).toBe(404);
+    expect(stopDeleteMany).not.toHaveBeenCalled();
+    expect(routeDelete).not.toHaveBeenCalled();
+  });
+
+  it('DELETE: audit yazılamazsa şablon + duraklar GERİ YÜKLENİR (fail-closed)', async () => {
+    auditCreate.mockRejectedValue(new Error('audit down'));
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const response = await deleteRoute(
+      makeAdminRequest(`/api/admin/routes/${ROUTE_ID}`, { method: 'DELETE' }),
+      ID_CTX,
+    );
+    expect(response.status).toBe(500);
+    expect(stopDeleteMany).toHaveBeenCalledWith({ where: { routeId: ROUTE_ID } });
+    expect(routeDelete).toHaveBeenCalledWith({ where: { id: ROUTE_ID } });
+    // rollback: şablon orijinal alanları (id dahil) + durakları ile yeniden oluşur
+    expect(routeCreate).toHaveBeenCalledTimes(1);
+    const data = routeCreate.mock.calls[0]![0]!.data as Record<string, unknown> & {
+      stops?: { create: unknown[] };
+    };
+    expect(data.id).toBe(ROUTE_ID);
+    expect(data.slug).toBe('tarihi-merkez');
+    // sadakat: orijinal createdAt/updatedAt değerleri geri yüklenir
+    expect(data.createdAt).toBe(ROUTE_CREATED_AT);
+    expect(data.updatedAt).toBe(ROUTE_UPDATED_AT);
+    expect(data.stops?.create).toHaveLength(1);
+    consoleSpy.mockRestore();
+  });
+
+  it('DELETE: şablon silme başarısız → transaction geri alınır; duraklar kaybolmaz, audit YAZILMAZ', async () => {
+    routeDelete.mockRejectedValue(new Error('template delete failed'));
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const response = await deleteRoute(
+      makeAdminRequest(`/api/admin/routes/${ROUTE_ID}`, { method: 'DELETE' }),
+      ID_CTX,
+    );
+    expect(response.status).toBe(500);
+    const body = (await response.json()) as { error: { code: string } };
+    expect(body.error.code).toBe('INTERNAL_ERROR');
+    // durak + şablon silme TEK $transaction'da gider (array form, 2 operasyon)
+    expect(prismaTransaction).toHaveBeenCalledTimes(1);
+    const operations = prismaTransaction.mock.calls[0]![0] as unknown as unknown[];
+    expect(operations).toHaveLength(2);
+    // transaction reddedildiği için delete audit success YAZILMAZ
+    expect(auditEntries()).not.toContainEqual(
+      expect.objectContaining({ action: 'delete', result: 'success' }),
+    );
+    // restore da tetiklenmez (silme hiç tamamlanmadı)
+    expect(routeCreate).not.toHaveBeenCalled();
+    consoleSpy.mockRestore();
+  });
+
+  it('DELETE: audit + geri yükleme başarısız → restore hatası console.error izi bırakır', async () => {
+    auditCreate.mockRejectedValue(new Error('audit down'));
+    routeCreate.mockRejectedValue(new Error('restore failed'));
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const response = await deleteRoute(
+      makeAdminRequest(`/api/admin/routes/${ROUTE_ID}`, { method: 'DELETE' }),
+      ID_CTX,
+    );
+    expect(response.status).toBe(500);
+    // restore başarısızlığı sessizce yutulmaz — id/slug izi düşer
+    expect(consoleSpy).toHaveBeenCalledWith(
+      '[route-delete] restore failed',
+      expect.objectContaining({ id: ROUTE_ID, slug: 'tarihi-merkez' }),
+    );
     consoleSpy.mockRestore();
   });
 });

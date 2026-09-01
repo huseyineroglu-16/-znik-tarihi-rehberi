@@ -83,6 +83,7 @@ Güvenlik kuralları:
 | PATCH | /api/admin/sponsorships/{id} | Sponsorluk güncelle | audit + date validation |
 | GET/POST | /api/admin/routes | Rota işlemleri | auth + city access |
 | PATCH | /api/admin/routes/{id} | Rota güncelle | auth + validation |
+| DELETE | /api/admin/routes/{id} | Rota sil (hard delete, audit zorunlu) | auth + city access + audit |
 | POST | /api/admin/qr/generate | QR üret | auth + rate limit |
 | GET | /api/admin/analytics/summary | Analitik özet | read-only role |
 | GET | /api/admin/audit-logs | Audit log | privileged role |

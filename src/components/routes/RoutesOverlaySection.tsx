@@ -30,6 +30,7 @@ export function RoutesOverlaySection({
   onToggle,
   onClose,
   children,
+  userRoutesSection,
 }: {
   readonly routeTitle: string;
   readonly routeCloseLabel: string;
@@ -42,6 +43,11 @@ export function RoutesOverlaySection({
   readonly onToggle: () => void;
   readonly onClose: () => void;
   readonly children: ReactNode;
+  /**
+   * "Rotalarım" bölümü (opsiyonel client ReactNode — bellek-içi kullanıcı
+   * rotaları; server children akışına DOKUNULMAZ, önünde render edilir).
+   */
+  readonly userRoutesSection?: ReactNode;
 }) {
   const panelId = useId();
 
@@ -70,6 +76,7 @@ export function RoutesOverlaySection({
         createLabel={routeCreateLabel}
         onCreateRoute={onCreateRoute}
       >
+        {userRoutesSection}
         {children}
       </RouteOverlayPanel>
     </>

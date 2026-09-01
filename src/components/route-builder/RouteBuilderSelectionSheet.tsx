@@ -31,6 +31,19 @@ interface RouteBuilderSelectionSheetProps {
   readonly onClear: () => void;
   readonly onClose: () => void;
   readonly ariaModal?: boolean;
+  /**
+   * Geçici rota kaydetme paneli (opsiyonel — yalnız host onSaveRoute
+   * sağladığında). State host'a aittir; burada yalnız kontrollü UI var.
+   */
+  readonly savePanel?: RouteBuilderSavePanelProps;
+}
+
+export interface RouteBuilderSavePanelProps {
+  readonly name: string;
+  readonly onNameChange: (value: string) => void;
+  readonly maxLength: number;
+  readonly canSave: boolean;
+  readonly onSave: () => void;
 }
 
 export function RouteBuilderSelectionSheet({
@@ -50,6 +63,7 @@ export function RouteBuilderSelectionSheet({
   onClear,
   onClose,
   ariaModal,
+  savePanel,
 }: RouteBuilderSelectionSheetProps): ReactNode {
   const labels =
     lang === 'en'
@@ -69,6 +83,10 @@ export function RouteBuilderSelectionSheet({
             'Route is calculated locally as an approximate (as-the-crow-flies) line; coordinates are not sent to any third party.',
           navigate: 'Create route',
           clear: 'Clear',
+          saveName: 'Route name',
+          saveRoute: 'Save route',
+          saveHint:
+            'Saved routes are kept only for this page session in memory and cleared when you refresh the page.',
         }
       : {
           title: 'Kendi rotan\u0131 olu\u015ftur',
@@ -86,6 +104,10 @@ export function RouteBuilderSelectionSheet({
             'Rota yerelde yakla\u015f\u0131k (ku\u015f u\u00e7u\u015fu) olarak hesaplan\u0131r; koordinatlar \u00fc\u00e7\u00fcnc\u00fc tarafa iletilmez.',
           navigate: 'Rotay\u0131 Olu\u015ftur',
           clear: 'Temizle',
+          saveName: 'Rota adı',
+          saveRoute: 'Rotayı Kaydet',
+          saveHint:
+            'Kaydedilen rotalar yalnız bu sayfa oturumunda bellekte tutulur; sayfayı yenilediğinizde silinir.',
         };
 
   return (
@@ -167,6 +189,33 @@ export function RouteBuilderSelectionSheet({
                   {labels.clear}
                 </button>
               </div>
+
+              {savePanel ? (
+                <div className="route-builder__save">
+                  <label>
+                    <span>{labels.saveName}</span>
+                    {/* maxLength yalnız UX sınırı; doğrulama otoritesi
+                        normalizeUserRouteName (handler'da, fail-closed). */}
+                    <input
+                      type="text"
+                      value={savePanel.name}
+                      maxLength={savePanel.maxLength}
+                      onChange={(event) =>
+                        savePanel.onNameChange(event.target.value)
+                      }
+                      aria-label={labels.saveName}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    disabled={!savePanel.canSave}
+                    onClick={savePanel.onSave}
+                  >
+                    {labels.saveRoute}
+                  </button>
+                  <p className="route-builder__hint">{labels.saveHint}</p>
+                </div>
+              ) : null}
             </>
           )}
         </div>

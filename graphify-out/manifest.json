@@ -48,8 +48,8 @@
     "semantic_hash": "d04511508daa751b9cc06dacaa90f72c"
   },
   "scripts/setup-dev.sh": {
-    "mtime": 1788009400.880914,
-    "seen": 1788077169.075327,
+    "mtime": 1788208359.7944064,
+    "seen": 1788258735.2007463,
     "ast_hash": "9ae77919b39b3669b349928b73da64c1",
     "semantic_hash": "9ae77919b39b3669b349928b73da64c1"
   },
@@ -60,10 +60,10 @@
     "semantic_hash": "100b3b41f397ea90430b7085d6a96f76"
   },
   "src/app/[city]/__tests__/city-page.test.ts": {
-    "mtime": 1788009400.881914,
-    "seen": 1788077169.0753295,
-    "ast_hash": "7cb41e624ac7161e854aae1023c9b4a3",
-    "semantic_hash": "7cb41e624ac7161e854aae1023c9b4a3"
+    "mtime": 1788242260.1601746,
+    "seen": 1788258735.2008781,
+    "ast_hash": "c7be3c4da37201f88539bbc75c760cc5",
+    "semantic_hash": "c7be3c4da37201f88539bbc75c760cc5"
   },
   "src/app/[city]/__tests__/explore-places-pages.test.ts": {
     "mtime": 1787917520.5472815,
@@ -126,10 +126,10 @@
     "semantic_hash": "021927670e4d5701b14ed727c5364cfb"
   },
   "src/app/[city]/page.tsx": {
-    "mtime": 1788009400.881914,
-    "seen": 1788077169.075344,
-    "ast_hash": "c84c24e8a59a8534601797e6314b9948",
-    "semantic_hash": "c84c24e8a59a8534601797e6314b9948"
+    "mtime": 1788241163.2417455,
+    "seen": 1788258735.2022817,
+    "ast_hash": "fa0844b32a11d24b4384674bbe3976a2",
+    "semantic_hash": "fa0844b32a11d24b4384674bbe3976a2"
   },
   "src/app/[city]/rota/[slug]/page.tsx": {
     "mtime": 1787305916.0937908,
@@ -258,8 +258,8 @@
     "semantic_hash": "b2562ed3947bf7099f08e062f3560d0a"
   },
   "src/app/admin/(protected)/routes/page.tsx": {
-    "mtime": 1786986632.6807468,
-    "seen": 1788077169.075374,
+    "mtime": 1788214098.7519805,
+    "seen": 1788258735.2053158,
     "ast_hash": "0a49e61806e02862b810b77e7b8cb870",
     "semantic_hash": "0a49e61806e02862b810b77e7b8cb870"
   },
@@ -312,10 +312,10 @@
     "semantic_hash": "92b5751cfaaed192403a9520437b7f34"
   },
   "src/app/api/admin/__shared__/roles.ts": {
-    "mtime": 1786991584.8955894,
-    "seen": 1788077169.075385,
-    "ast_hash": "ae65e5d84b79d40d96f146a0bb8cdea4",
-    "semantic_hash": "ae65e5d84b79d40d96f146a0bb8cdea4"
+    "mtime": 1788214975.967541,
+    "seen": 1788258735.2064538,
+    "ast_hash": "0d16598266cafaece87576d6ca841ce0",
+    "semantic_hash": "0d16598266cafaece87576d6ca841ce0"
   },
   "src/app/api/admin/__shared__/route-stops.ts": {
     "mtime": 1787236183.0713568,
@@ -564,8 +564,8 @@
     "semantic_hash": "23a43f1a7823c61e7cd232cb217c04ca"
   },
   "src/app/api/admin/routes/[id]/route.ts": {
-    "mtime": 1787236110.3550143,
-    "seen": 1788077169.0754416,
+    "mtime": 1788214098.7529805,
+    "seen": 1788258735.2131448,
     "ast_hash": "8413bd40202563c9ce8c4403cc4368f1",
     "semantic_hash": "8413bd40202563c9ce8c4403cc4368f1"
   },
@@ -785,30 +785,6 @@
     "ast_hash": "0712444717f68676da9610602596fe70",
     "semantic_hash": "0712444717f68676da9610602596fe70"
   },
-  "src/app/api/test-cube/__tests__/route.test.ts": {
-    "mtime": 1787619700.3605626,
-    "seen": 1788077169.0754914,
-    "ast_hash": "a5abe2af608bdbee5e0f599dabf5a6c2",
-    "semantic_hash": "a5abe2af608bdbee5e0f599dabf5a6c2"
-  },
-  "src/app/api/test-cube/publish/__tests__/route.test.ts": {
-    "mtime": 1787620167.4857779,
-    "seen": 1788077169.0754926,
-    "ast_hash": "94b9fc539f6ed49aa964aee9fafa0532",
-    "semantic_hash": "94b9fc539f6ed49aa964aee9fafa0532"
-  },
-  "src/app/api/test-cube/publish/route.ts": {
-    "mtime": 1787651872.9159186,
-    "seen": 1788077169.0754938,
-    "ast_hash": "43006232ef588598a928662f12fa5110",
-    "semantic_hash": "43006232ef588598a928662f12fa5110"
-  },
-  "src/app/api/test-cube/route.ts": {
-    "mtime": 1787619674.8193357,
-    "seen": 1788077169.0754952,
-    "ast_hash": "2679d0efa2247cc4d1a92ab1588b45bc",
-    "semantic_hash": "2679d0efa2247cc4d1a92ab1588b45bc"
-  },
   "src/app/eser/[slug]/page.tsx": {
     "mtime": 1786915045.6888435,
     "seen": 1788077169.0754964,
@@ -828,10 +804,10 @@
     "semantic_hash": "cd2b48255fde259e7963d008aea536d8"
   },
   "src/app/media/public/[...key]/__tests__/route.test.ts": {
-    "mtime": 1787618830.5943766,
-    "seen": 1788077169.0755007,
-    "ast_hash": "4e7b8f0029a4cd80b03043b3344baa1e",
-    "semantic_hash": "4e7b8f0029a4cd80b03043b3344baa1e"
+    "mtime": 1788240256.2634552,
+    "seen": 1788258735.2235353,
+    "ast_hash": "f4fd5dc6cf6fadf95a75541c721c6ab1",
+    "semantic_hash": "f4fd5dc6cf6fadf95a75541c721c6ab1"
   },
   "src/app/media/public/[...key]/route.ts": {
     "mtime": 1787607114.8178408,
@@ -888,10 +864,10 @@
     "semantic_hash": "a597b24f5b8c69955c6dd90bb9ba64bc"
   },
   "src/components/CityOverlayHost.tsx": {
-    "mtime": 1788022434.8814542,
-    "seen": 1788077169.075514,
-    "ast_hash": "5ce9c3426d0161165d5e569b116b0e53",
-    "semantic_hash": "5ce9c3426d0161165d5e569b116b0e53"
+    "mtime": 1788241551.9696712,
+    "seen": 1788258735.226224,
+    "ast_hash": "92aa0752c00db39c78223dd7ab261c89",
+    "semantic_hash": "92aa0752c00db39c78223dd7ab261c89"
   },
   "src/components/CityPagePlaceholder.tsx": {
     "mtime": 1786907288.5488808,
@@ -930,10 +906,10 @@
     "semantic_hash": "b3411311d4984c1ea89f187a0a74a9bd"
   },
   "src/components/__tests__/city-overlay-host.test.ts": {
-    "mtime": 1788008991.2257416,
-    "seen": 1788077169.0755234,
-    "ast_hash": "49ff744ec01323f2f545269283eb051b",
-    "semantic_hash": "49ff744ec01323f2f545269283eb051b"
+    "mtime": 1788242195.7266629,
+    "seen": 1788258735.2276335,
+    "ast_hash": "d03b0f4840ec4e9e95a32b33d6e492c3",
+    "semantic_hash": "d03b0f4840ec4e9e95a32b33d6e492c3"
   },
   "src/components/admin/AccessDeniedPanel.tsx": {
     "mtime": 1786982432.124107,
@@ -996,10 +972,10 @@
     "semantic_hash": "7b31dc1a3058589e3228259cad25bc16"
   },
   "src/components/admin/SitesManager.tsx": {
-    "mtime": 1786982563.3004482,
-    "seen": 1788077169.0755372,
-    "ast_hash": "bd7b521f826e2b1765aaade0825403f1",
-    "semantic_hash": "bd7b521f826e2b1765aaade0825403f1"
+    "mtime": 1788245945.1565328,
+    "seen": 1788258735.230349,
+    "ast_hash": "4a1d7390ce51f233d39cfa6e57418d49",
+    "semantic_hash": "4a1d7390ce51f233d39cfa6e57418d49"
   },
   "src/components/admin/StatusBadge.tsx": {
     "mtime": 1786986848.013632,
@@ -1056,10 +1032,10 @@
     "semantic_hash": "be2bf6d12c8934afbcff99ae6a8c4a3c"
   },
   "src/components/map/MapView.tsx": {
-    "mtime": 1788028793.5274367,
-    "seen": 1788077169.0755517,
-    "ast_hash": "034b6aa2fa6d7aab33a5ba1c2529efa0",
-    "semantic_hash": "034b6aa2fa6d7aab33a5ba1c2529efa0"
+    "mtime": 1788241172.2171752,
+    "seen": 1788258735.232442,
+    "ast_hash": "c2421d87684a5a8e6f253dc7cdd58add",
+    "semantic_hash": "c2421d87684a5a8e6f253dc7cdd58add"
   },
   "src/components/map/__tests__/fit-bounds-once.test.ts": {
     "mtime": 1787824643.5343177,
@@ -1116,28 +1092,28 @@
     "semantic_hash": "71d9f529038bf629e4783a5ba98c4021"
   },
   "src/components/route-builder/RouteBuilderClient.tsx": {
-    "mtime": 1788022714.3686388,
-    "seen": 1788077169.0755863,
-    "ast_hash": "864a4ce550b4b409bb663e2f6c201547",
-    "semantic_hash": "864a4ce550b4b409bb663e2f6c201547"
+    "mtime": 1788241446.7383735,
+    "seen": 1788258735.2338002,
+    "ast_hash": "2c61df2eed4e7f73a1afd8924ec1aa3d",
+    "semantic_hash": "2c61df2eed4e7f73a1afd8924ec1aa3d"
   },
   "src/components/route-builder/RouteBuilderSelectionSheet.tsx": {
-    "mtime": 1788007173.5404305,
-    "seen": 1788077169.0755877,
-    "ast_hash": "3cf0bd7f393fd524d8dd25d06442a806",
-    "semantic_hash": "3cf0bd7f393fd524d8dd25d06442a806"
+    "mtime": 1788242616.8724058,
+    "seen": 1788258735.2338028,
+    "ast_hash": "45c4b5b8b404287a6564e26d4e32c50d",
+    "semantic_hash": "45c4b5b8b404287a6564e26d4e32c50d"
   },
   "src/components/route-builder/__tests__/route-builder-client.test.ts": {
-    "mtime": 1788025662.2354445,
-    "seen": 1788077169.0755892,
-    "ast_hash": "61a5c0d14db2ff4b38bb22fa1d5c923c",
-    "semantic_hash": "61a5c0d14db2ff4b38bb22fa1d5c923c"
+    "mtime": 1788242639.6234643,
+    "seen": 1788258735.233805,
+    "ast_hash": "8a7d9d3abaff9e6f384b81cbe5dc65bd",
+    "semantic_hash": "8a7d9d3abaff9e6f384b81cbe5dc65bd"
   },
   "src/components/route-navigator/RouteNavigator.tsx": {
-    "mtime": 1788025551.8233063,
-    "seen": 1788077169.0755904,
-    "ast_hash": "c1bca87eb95f933bae57596370bc906c",
-    "semantic_hash": "c1bca87eb95f933bae57596370bc906c"
+    "mtime": 1788241492.5236745,
+    "seen": 1788258735.2338076,
+    "ast_hash": "daf7f3f71b8d6ca0962a254079987afa",
+    "semantic_hash": "daf7f3f71b8d6ca0962a254079987afa"
   },
   "src/components/route-navigator/__tests__/navigator-core.test.ts": {
     "mtime": 1787932729.0074317,
@@ -1146,10 +1122,10 @@
     "semantic_hash": "d5059e6d9ff965fe8f8578c8f6f41dab"
   },
   "src/components/route-navigator/__tests__/route-navigator.test.ts": {
-    "mtime": 1788025612.769365,
-    "seen": 1788077169.0755935,
-    "ast_hash": "5ae59aeadf5e6a858d8465be479fc5f5",
-    "semantic_hash": "5ae59aeadf5e6a858d8465be479fc5f5"
+    "mtime": 1788241887.4644926,
+    "seen": 1788258735.233984,
+    "ast_hash": "55bd29f427427ab4167e0356e1658416",
+    "semantic_hash": "55bd29f427427ab4167e0356e1658416"
   },
   "src/components/route-navigator/navigator-core.ts": {
     "mtime": 1787932343.2882824,
@@ -1158,22 +1134,22 @@
     "semantic_hash": "ed9876ec4504bea81fb90ef8a6930de1"
   },
   "src/components/routes/RouteOverlayPanel.tsx": {
-    "mtime": 1788009400.882914,
-    "seen": 1788077169.0756094,
-    "ast_hash": "87ab74556e0534ee71be1bd77eebb3c6",
-    "semantic_hash": "87ab74556e0534ee71be1bd77eebb3c6"
+    "mtime": 1788241207.7968562,
+    "seen": 1788258735.2341847,
+    "ast_hash": "eeb2100ff9b66de5508aa72cfd922975",
+    "semantic_hash": "eeb2100ff9b66de5508aa72cfd922975"
   },
   "src/components/routes/RoutesOverlaySection.tsx": {
-    "mtime": 1788009400.883914,
-    "seen": 1788077169.0756106,
-    "ast_hash": "2e63ef5b3d4ea548b75a79986bc6886e",
-    "semantic_hash": "2e63ef5b3d4ea548b75a79986bc6886e"
+    "mtime": 1788241132.3502483,
+    "seen": 1788258735.2341878,
+    "ast_hash": "26f0b00a63255a1a9f31469e0e20dcf7",
+    "semantic_hash": "26f0b00a63255a1a9f31469e0e20dcf7"
   },
   "src/components/routes/__tests__/routes-overlay-section.test.ts": {
-    "mtime": 1788009400.883914,
-    "seen": 1788077169.075612,
-    "ast_hash": "42f8d7e4a9a66fd318378708f33597c1",
-    "semantic_hash": "42f8d7e4a9a66fd318378708f33597c1"
+    "mtime": 1788242600.974378,
+    "seen": 1788258735.2341902,
+    "ast_hash": "48bf566dc87bb7d8249ac8f5cf8e81e9",
+    "semantic_hash": "48bf566dc87bb7d8249ac8f5cf8e81e9"
   },
   "src/components/slots/AudioSlot.tsx": {
     "mtime": 1786947873.5831134,
@@ -1224,10 +1200,10 @@
     "semantic_hash": "f05014fc2996f27e7fba96fa2bb7c311"
   },
   "src/lib/admin-ui/__tests__/navigation.test.ts": {
-    "mtime": 1786986926.008403,
-    "seen": 1788077169.075624,
-    "ast_hash": "aa2a371465969e6ebf481e2cd633219a",
-    "semantic_hash": "aa2a371465969e6ebf481e2cd633219a"
+    "mtime": 1788215603.699129,
+    "seen": 1788258735.235558,
+    "ast_hash": "0859a668369a500805dbed06bf75e703",
+    "semantic_hash": "0859a668369a500805dbed06bf75e703"
   },
   "src/lib/admin-ui/__tests__/permissions.test.ts": {
     "mtime": 1786986701.2971864,
@@ -1260,10 +1236,10 @@
     "semantic_hash": "b3dd6e5819311922efc8807b1bd67474"
   },
   "src/lib/admin-ui/endpoints.ts": {
-    "mtime": 1786991869.8552492,
-    "seen": 1788077169.0756316,
-    "ast_hash": "e78123907e214af12d29078e350982ce",
-    "semantic_hash": "e78123907e214af12d29078e350982ce"
+    "mtime": 1788214994.4267635,
+    "seen": 1788258735.2363362,
+    "ast_hash": "cbfbe88f0eaeca7a657ab85d3b4c0e17",
+    "semantic_hash": "cbfbe88f0eaeca7a657ab85d3b4c0e17"
   },
   "src/lib/admin-ui/form-validation.ts": {
     "mtime": 1786982234.941147,
@@ -1272,16 +1248,16 @@
     "semantic_hash": "f49edf228f8961e7d3f51fd78add7fe7"
   },
   "src/lib/admin-ui/navigation.ts": {
-    "mtime": 1786986599.9951925,
-    "seen": 1788077169.0756342,
-    "ast_hash": "0a2d2a16daa5b4bb36d532af6c0a8bdd",
-    "semantic_hash": "0a2d2a16daa5b4bb36d532af6c0a8bdd"
+    "mtime": 1788215103.3440754,
+    "seen": 1788258735.236517,
+    "ast_hash": "f950ca1d1792a4d3fda91a1dc503b861",
+    "semantic_hash": "f950ca1d1792a4d3fda91a1dc503b861"
   },
   "src/lib/admin-ui/permissions.ts": {
-    "mtime": 1786982195.9067693,
-    "seen": 1788077169.0756354,
-    "ast_hash": "bd1dcf8c47d34bdc5aba935ee99dfff3",
-    "semantic_hash": "bd1dcf8c47d34bdc5aba935ee99dfff3"
+    "mtime": 1788215094.5899699,
+    "seen": 1788258735.2365193,
+    "ast_hash": "d158aa5ae2b895efd07714327abd44a8",
+    "semantic_hash": "d158aa5ae2b895efd07714327abd44a8"
   },
   "src/lib/admin-ui/server-data.ts": {
     "mtime": 1786982907.439819,
@@ -1290,10 +1266,10 @@
     "semantic_hash": "b3db0d52b78071b9f954b0f6406f5c03"
   },
   "src/lib/admin-ui/types.ts": {
-    "mtime": 1786991852.437723,
-    "seen": 1788077169.0756378,
-    "ast_hash": "bfe2b0079184c0a5395f362d78664702",
-    "semantic_hash": "bfe2b0079184c0a5395f362d78664702"
+    "mtime": 1788215084.6558502,
+    "seen": 1788258735.2367325,
+    "ast_hash": "1216732ea19b64ae620c049cc9d35ba5",
+    "semantic_hash": "1216732ea19b64ae620c049cc9d35ba5"
   },
   "src/lib/admin-ui/upload-forms.ts": {
     "mtime": 1786982262.5584166,
@@ -1523,18 +1499,6 @@
     "ast_hash": "60cea3fa2692401b066b9d6b1b646f32",
     "semantic_hash": "60cea3fa2692401b066b9d6b1b646f32"
   },
-  "src/lib/dev/test-cube-access.ts": {
-    "mtime": 1787619789.7353601,
-    "seen": 1788077169.0756874,
-    "ast_hash": "978ecf8edbd8e22a433e5c8be8b0af2f",
-    "semantic_hash": "978ecf8edbd8e22a433e5c8be8b0af2f"
-  },
-  "src/lib/dev/test-cube-assets.ts": {
-    "mtime": 1787619852.1949205,
-    "seen": 1788077169.0756886,
-    "ast_hash": "5525c7fdb3d5821d04b2334058ea6ba7",
-    "semantic_hash": "5525c7fdb3d5821d04b2334058ea6ba7"
-  },
   "src/lib/i18n/__tests__/translations.test.ts": {
     "mtime": 1786910212.9686582,
     "seen": 1788077169.07569,
@@ -1560,16 +1524,16 @@
     "semantic_hash": "0751c7b4c368a51c6d8c06b601e2f5ad"
   },
   "src/lib/map/city-map-data.ts": {
-    "mtime": 1787651619.1862583,
-    "seen": 1788077169.0756948,
-    "ast_hash": "909f3c64605f29b5e4c8bc5993c5afb5",
-    "semantic_hash": "909f3c64605f29b5e4c8bc5993c5afb5"
+    "mtime": 1788215924.4629536,
+    "seen": 1788258735.2439938,
+    "ast_hash": "33e6d1e7d7bc8f617be17fe7e284d3cb",
+    "semantic_hash": "33e6d1e7d7bc8f617be17fe7e284d3cb"
   },
   "src/lib/map/extras-store.ts": {
-    "mtime": 1788020451.2702167,
-    "seen": 1788077169.0756962,
-    "ast_hash": "41dbc24d8d50bb07d6a8fe1ebaa174ec",
-    "semantic_hash": "41dbc24d8d50bb07d6a8fe1ebaa174ec"
+    "mtime": 1788241072.776276,
+    "seen": 1788258735.2439969,
+    "ast_hash": "006b9498852d67f433ed153984a4d0c0",
+    "semantic_hash": "006b9498852d67f433ed153984a4d0c0"
   },
   "src/lib/pages/city-context.ts": {
     "mtime": 1786914848.0304098,
@@ -1620,28 +1584,16 @@
     "semantic_hash": "27621e1b401f66f1691bc88e6dba9942"
   },
   "src/lib/providers/map/mapbox/__tests__/mapbox-adapter.test.ts": {
-    "mtime": 1787920660.8535635,
-    "seen": 1788077169.0757077,
-    "ast_hash": "96f899599c092fc21a9f90c4ca4e7467",
-    "semantic_hash": "96f899599c092fc21a9f90c4ca4e7467"
-  },
-  "src/lib/providers/map/mapbox/__tests__/procedural-cube-layer.test.ts": {
-    "mtime": 1787604968.935808,
-    "seen": 1788077169.0757089,
-    "ast_hash": "ba84b7e3c662a721ef4fe7ba1f6f3c4f",
-    "semantic_hash": "ba84b7e3c662a721ef4fe7ba1f6f3c4f"
+    "mtime": 1788242371.5194278,
+    "seen": 1788258735.245584,
+    "ast_hash": "1df4bc07c868007338c4bbcbdf8416da",
+    "semantic_hash": "1df4bc07c868007338c4bbcbdf8416da"
   },
   "src/lib/providers/map/mapbox/mapbox-adapter.ts": {
-    "mtime": 1788027870.7818732,
-    "seen": 1788077169.0757103,
-    "ast_hash": "f51ca35d9c0be8c511944ac499f346fc",
-    "semantic_hash": "f51ca35d9c0be8c511944ac499f346fc"
-  },
-  "src/lib/providers/map/mapbox/procedural-cube-layer.ts": {
-    "mtime": 1787604827.667966,
-    "seen": 1788077169.0757115,
-    "ast_hash": "9861c228beb316fbab1e3f1e8c4293ca",
-    "semantic_hash": "9861c228beb316fbab1e3f1e8c4293ca"
+    "mtime": 1788241138.5990663,
+    "seen": 1788258735.245589,
+    "ast_hash": "f927fd712de96edc93b28723306cf619",
+    "semantic_hash": "f927fd712de96edc93b28723306cf619"
   },
   "src/lib/providers/notification/web.ts": {
     "mtime": 1786947191.618725,
@@ -1674,8 +1626,8 @@
     "semantic_hash": "c6abca05feaafa06408069f053c31a7b"
   },
   "src/lib/providers/routing/mapbox-directions.ts": {
-    "mtime": 1787932328.5178206,
-    "seen": 1788077169.0757196,
+    "mtime": 1788214098.7569804,
+    "seen": 1788258735.2465851,
     "ast_hash": "74c943db6ced24c6b19fc84fb4317c9f",
     "semantic_hash": "74c943db6ced24c6b19fc84fb4317c9f"
   },
@@ -1710,10 +1662,10 @@
     "semantic_hash": "bd4dff424584a4ecc267d6f7725913de"
   },
   "src/lib/providers/types.ts": {
-    "mtime": 1788027856.991752,
-    "seen": 1788077169.0757275,
-    "ast_hash": "6b5768cfc3bdfc76b9b319e9e7a2e939",
-    "semantic_hash": "6b5768cfc3bdfc76b9b319e9e7a2e939"
+    "mtime": 1788241096.8504913,
+    "seen": 1788258735.2475936,
+    "ast_hash": "a737b1b7e39b4cf8fe628fcfe7887537",
+    "semantic_hash": "a737b1b7e39b4cf8fe628fcfe7887537"
   },
   "src/lib/pwa/__tests__/offline-package-flow.test.ts": {
     "mtime": 1787031994.8393655,
@@ -1722,10 +1674,10 @@
     "semantic_hash": "cf5af749b0f89a626daf4849cc1e8013"
   },
   "src/lib/pwa/__tests__/static-scan.test.ts": {
-    "mtime": 1787605079.0121934,
-    "seen": 1788077169.0757298,
-    "ast_hash": "79934d0e43bfa7a63aa8140cfbf4d1ac",
-    "semantic_hash": "79934d0e43bfa7a63aa8140cfbf4d1ac"
+    "mtime": 1788242326.8520133,
+    "seen": 1788258735.2477717,
+    "ast_hash": "a529270d286c853d63e8bfaa2e41ba2d",
+    "semantic_hash": "a529270d286c853d63e8bfaa2e41ba2d"
   },
   "src/lib/pwa/__tests__/sw.test.ts": {
     "mtime": 1786962656.9439123,
@@ -1842,14 +1794,14 @@
     "semantic_hash": "26366aaa068c26e51651d752021ce465"
   },
   "src/lib/seo/__tests__/url-safety.test.ts": {
-    "mtime": 1786944749.3899379,
-    "seen": 1788077169.0757546,
+    "mtime": 1788208359.8044066,
+    "seen": 1788258735.2506568,
     "ast_hash": "9c3bc498c36611f1e0d7a40ebf13cffa",
     "semantic_hash": "9c3bc498c36611f1e0d7a40ebf13cffa"
   },
   "src/lib/seo/cdn-assets.ts": {
-    "mtime": 1787331685.1699848,
-    "seen": 1788077169.0757563,
+    "mtime": 1788208359.8044066,
+    "seen": 1788258735.2506592,
     "ast_hash": "cf0876371617b93627e78bb35b73bd43",
     "semantic_hash": "cf0876371617b93627e78bb35b73bd43"
   },
@@ -1962,10 +1914,10 @@
     "semantic_hash": "5f75bf8e3d399d1295a13133e8bde690"
   },
   "src/lib/upload/config.ts": {
-    "mtime": 1787592085.6281054,
-    "seen": 1788077169.0757809,
-    "ast_hash": "897fa40467e846a9d36f9625a608a0bb",
-    "semantic_hash": "897fa40467e846a9d36f9625a608a0bb"
+    "mtime": 1788214851.9334896,
+    "seen": 1788258735.253204,
+    "ast_hash": "5c243e5c1701a1594adf73a62bc1d349",
+    "semantic_hash": "5c243e5c1701a1594adf73a62bc1d349"
   },
   "src/lib/upload/http.ts": {
     "mtime": 1787620353.1824765,
@@ -1986,10 +1938,10 @@
     "semantic_hash": "dc2c4e873dbccfdf54c56c159ac9419c"
   },
   "src/lib/upload/metadata.ts": {
-    "mtime": 1786967589.1390054,
-    "seen": 1788077169.0757859,
-    "ast_hash": "a47577fb5e1a6df884f64fb446eb715d",
-    "semantic_hash": "a47577fb5e1a6df884f64fb446eb715d"
+    "mtime": 1788214867.3988397,
+    "seen": 1788258735.2535949,
+    "ast_hash": "82d978615472ee3b30a897847809f319",
+    "semantic_hash": "82d978615472ee3b30a897847809f319"
   },
   "src/lib/upload/parse-audio.ts": {
     "mtime": 1786967576.9106653,
@@ -2010,10 +1962,10 @@
     "semantic_hash": "0ec9ec4fd9beddaad9a9ff33687861c9"
   },
   "src/lib/upload/public-media.ts": {
-    "mtime": 1787607126.6403334,
-    "seen": 1788077169.0757914,
-    "ast_hash": "731a442e03c1ee2f67e275e8b10d5114",
-    "semantic_hash": "731a442e03c1ee2f67e275e8b10d5114"
+    "mtime": 1788214878.3713655,
+    "seen": 1788258735.2539835,
+    "ast_hash": "cd22af2c79a5203dc2b1fdc64045beda",
+    "semantic_hash": "cd22af2c79a5203dc2b1fdc64045beda"
   },
   "src/lib/upload/publish-gate.ts": {
     "mtime": 1786965550.4973223,
@@ -2028,16 +1980,16 @@
     "semantic_hash": "af25713a4c3c93ba0afbe7267e4740ef"
   },
   "src/lib/upload/storage.ts": {
-    "mtime": 1787651872.9109185,
-    "seen": 1788077169.0757952,
+    "mtime": 1788208359.8064065,
+    "seen": 1788258735.2542536,
     "ast_hash": "ccd04987c7fbe75f6d07853746cf0000",
     "semantic_hash": "ccd04987c7fbe75f6d07853746cf0000"
   },
   "src/lib/upload/validate.ts": {
-    "mtime": 1786965399.1418495,
-    "seen": 1788077169.0757968,
-    "ast_hash": "2d7fb046c37669a8e5edb3d8c110744e",
-    "semantic_hash": "2d7fb046c37669a8e5edb3d8c110744e"
+    "mtime": 1788214864.4221976,
+    "seen": 1788258735.2542555,
+    "ast_hash": "778042273bfc29695c3f93518fb9f6e8",
+    "semantic_hash": "778042273bfc29695c3f93518fb9f6e8"
   },
   "src/middleware.ts": {
     "mtime": 1787606131.981588,
@@ -2058,10 +2010,10 @@
     "semantic_hash": "438d9cb16dee40c4a30acc7b6e0fa219"
   },
   "vitest.config.ts": {
-    "mtime": 1787619674.8283358,
-    "seen": 1788077169.075805,
-    "ast_hash": "ddb60f91a6537f30e4693027ddc6713c",
-    "semantic_hash": "ddb60f91a6537f30e4693027ddc6713c"
+    "mtime": 1788242339.912827,
+    "seen": 1788258735.2545907,
+    "ast_hash": "a2a9cd23286d8802d29ccd4b3110fd6b",
+    "semantic_hash": "a2a9cd23286d8802d29ccd4b3110fd6b"
   },
   ".opencode/agents/admin-frontend.md": {
     "mtime": 1787917520.5452814,
@@ -2284,5 +2236,59 @@
     "seen": 1788077169.0758514,
     "ast_hash": "9bc9e42b32c546c59f9affb0f1a71c20",
     "semantic_hash": "9bc9e42b32c546c59f9affb0f1a71c20"
+  },
+  "src/app/admin/(protected)/categories/page.tsx": {
+    "mtime": 1788215258.7319472,
+    "seen": 1788258735.2038367,
+    "ast_hash": "36e556c83346b6487b0d076c2b1dc91d",
+    "semantic_hash": "36e556c83346b6487b0d076c2b1dc91d"
+  },
+  "src/app/api/admin/categories/[id]/route.ts": {
+    "mtime": 1788215120.0542767,
+    "seen": 1788258735.2092443,
+    "ast_hash": "8391916e8a96e6c76ba2043bfdaeb8f2",
+    "semantic_hash": "8391916e8a96e6c76ba2043bfdaeb8f2"
+  },
+  "src/app/api/admin/categories/route.ts": {
+    "mtime": 1788215076.669754,
+    "seen": 1788258735.2092464,
+    "ast_hash": "47e858427a422aea961e15fac373b0a8",
+    "semantic_hash": "47e858427a422aea961e15fac373b0a8"
+  },
+  "src/app/api/admin/category-icons/route.ts": {
+    "mtime": 1788215140.5935242,
+    "seen": 1788258735.209248,
+    "ast_hash": "e9f676bd52d04ddf29bf815b2286e486",
+    "semantic_hash": "e9f676bd52d04ddf29bf815b2286e486"
+  },
+  "src/components/admin/CategoriesManager.tsx": {
+    "mtime": 1788240127.1452925,
+    "seen": 1788258735.2284398,
+    "ast_hash": "aba66ddeafc383673bc09ff166a8452d",
+    "semantic_hash": "aba66ddeafc383673bc09ff166a8452d"
+  },
+  "src/components/admin/RoutesManager.tsx": {
+    "mtime": 1788208831.47568,
+    "seen": 1788258735.2303407,
+    "ast_hash": "b0dc1a5ca8880297e54c9533da6071d6",
+    "semantic_hash": "b0dc1a5ca8880297e54c9533da6071d6"
+  },
+  "src/components/admin/SiteCategorySelect.tsx": {
+    "mtime": 1788216127.0522318,
+    "seen": 1788258735.2303452,
+    "ast_hash": "7f16a612a8fbde883eb7debff922b78b",
+    "semantic_hash": "7f16a612a8fbde883eb7debff922b78b"
+  },
+  "src/components/routes/PredefinedRouteList.tsx": {
+    "mtime": 1788209023.0787377,
+    "seen": 1788258735.234181,
+    "ast_hash": "50a6fe51155cfba4feea35fddcb98f09",
+    "semantic_hash": "50a6fe51155cfba4feea35fddcb98f09"
+  },
+  "src/lib/providers/category-icons.ts": {
+    "mtime": 1788214893.3335457,
+    "seen": 1788258735.2447553,
+    "ast_hash": "4c51c9e340dc2bfbd557dcde8f2a0db5",
+    "semantic_hash": "4c51c9e340dc2bfbd557dcde8f2a0db5"
   }
 }

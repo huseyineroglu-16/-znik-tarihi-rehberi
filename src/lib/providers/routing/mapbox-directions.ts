@@ -436,11 +436,10 @@ export function createMapboxDirectionsRoutingProvider(): RoutingProvider {
       // 2) Waypoints: start + sıralı duraklar (+ end yalnızca belirtilmişse).
       //    Belirtilmemiş end = rota son optimize durağında biter (spurious leg YOK).
       const startPoint = input.start ?? stops[0]!.position;
-      const hasEnd = input.end !== undefined;
-      const endPoint = hasEnd ? input.end : null;
-      const waypoints: LatLng[] = hasEnd
-        ? [startPoint, ...orderedPositions, endPoint]
-        : [startPoint, ...orderedPositions];
+      const waypoints: LatLng[] =
+        input.end !== undefined
+          ? [startPoint, ...orderedPositions, input.end]
+          : [startPoint, ...orderedPositions];
 
       const profile = PROFILE_BY_TRANSPORT_MODE[transportMode];
       const timeoutMs = resolveTimeoutMs();

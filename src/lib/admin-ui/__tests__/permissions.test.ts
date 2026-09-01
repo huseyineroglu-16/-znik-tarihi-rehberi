@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canDeleteRoutes,
+  canEditRouteMetadata,
+  canEditRouteTranslations,
   canEditSiteMetadata,
   canEditSiteTranslations,
   canManageCities,
@@ -7,6 +10,7 @@ import {
   canManageSponsorships,
   canMutateAnything,
   canPublishMedia,
+  canPublishRoutes,
   canPublishSites,
   canReviewMedia,
   canUploadMedia,
@@ -97,6 +101,48 @@ describe('Translator — yalnızca çeviri alanları (§5.1)', () => {
     expect(canPublishSites('TRANSLATOR')).toBe(false);
     expect(canUploadMedia('TRANSLATOR')).toBe(false);
     expect(canManagePlaces('TRANSLATOR')).toBe(false);
+  });
+});
+
+describe('rota yetenekleri — ROUTE_*_ROLES aynası (§5.1/§5.2/§21.2)', () => {
+  it('metadata düzenleme: SUPER_ADMIN + CONTENT_ADMIN + EDITOR (ROUTE_WRITE_ROLES)', () => {
+    expect(canEditRouteMetadata('SUPER_ADMIN')).toBe(true);
+    expect(canEditRouteMetadata('CONTENT_ADMIN')).toBe(true);
+    expect(canEditRouteMetadata('EDITOR')).toBe(true);
+  });
+
+  it('metadata düzenleme RED: TRANSLATOR/SPONSOR_MANAGER/ANALYST/VIEWER', () => {
+    expect(canEditRouteMetadata('TRANSLATOR')).toBe(false);
+    expect(canEditRouteMetadata('SPONSOR_MANAGER')).toBe(false);
+    expect(canEditRouteMetadata('ANALYST')).toBe(false);
+    expect(canEditRouteMetadata('VIEWER')).toBe(false);
+  });
+
+  it('çeviri düzenleme: metadata rolleri + TRANSLATOR (§21.2 name/description)', () => {
+    expect(canEditRouteTranslations('SUPER_ADMIN')).toBe(true);
+    expect(canEditRouteTranslations('CONTENT_ADMIN')).toBe(true);
+    expect(canEditRouteTranslations('EDITOR')).toBe(true);
+    expect(canEditRouteTranslations('TRANSLATOR')).toBe(true);
+    expect(canEditRouteTranslations('SPONSOR_MANAGER')).toBe(false);
+    expect(canEditRouteTranslations('ANALYST')).toBe(false);
+    expect(canEditRouteTranslations('VIEWER')).toBe(false);
+  });
+
+  it('publish: yalnız SUPER_ADMIN + CONTENT_ADMIN (§5.2 Editor publish edemez)', () => {
+    expect(canPublishRoutes('EDITOR')).toBe(false);
+    for (const role of ALL_ROLES) {
+      const expected = role === 'SUPER_ADMIN' || role === 'CONTENT_ADMIN';
+      expect(canPublishRoutes(role), `${role} canPublishRoutes`).toBe(expected);
+    }
+  });
+
+  it('silme: yalnız SUPER_ADMIN + CONTENT_ADMIN (ROUTE_DELETE_ROLES — Editor silemez)', () => {
+    expect(canDeleteRoutes('EDITOR')).toBe(false);
+    expect(canDeleteRoutes('TRANSLATOR')).toBe(false);
+    for (const role of ALL_ROLES) {
+      const expected = role === 'SUPER_ADMIN' || role === 'CONTENT_ADMIN';
+      expect(canDeleteRoutes(role), `${role} canDeleteRoutes`).toBe(expected);
+    }
   });
 });
 

@@ -131,6 +131,12 @@ export const ROUTE_WRITE_ROLES: readonly AdminRole[] = [
   'EDITOR',
 ];
 
+/** Rota silme — Editor silemez (§5.1 Editor yalnızca oluştur/düzenle). */
+export const ROUTE_DELETE_ROLES: readonly AdminRole[] = [
+  'SUPER_ADMIN',
+  'CONTENT_ADMIN',
+];
+
 /** TRANSLATOR'nın rota PATCH'inde dokunabileceği alanlar (§21.2). */
 export const ROUTE_TRANSLATOR_FIELDS: ReadonlySet<string> = new Set([
   'name',

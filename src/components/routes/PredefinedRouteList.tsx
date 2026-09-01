@@ -1,36 +1,32 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import type { LanguageCode, LatLng, TransportMode } from '@/lib/providers/types';
+import { useState } from 'react';
+import type { LanguageCode } from '@/lib/providers/types';
 import type { NavigatorStop } from '@/components/route-navigator/navigator-core';
-import { RouteNavigator } from '@/components/route-navigator/RouteNavigator';
-import { RouteBuilderSessionView, resolveStart, type NavigatorSession } from '@/components/route-builder/RouteBuilderClient';
 import type { PublicRouteListItem } from '@/lib/api/public-queries';
 
 /**
- * Ön tanımlı rotalar için etkileşimli liste (spec §9.2).
- *
- * Her kartta "Bu rotayı başlat" butonu bulunur. Tıklandığında:
- * 1. Rota detayı (duraklar) public API'den çekilir
- * 2. Kullanıcının GPS konumu alınır (başlangıç noktası)
- * 3. RouteNavigator (kendi MapView'i ile) canlı navigasyonu başlatır
- * 4. Başlangıç noktası kullanıcının konumudur (GPS yoksa ilk durak)
+ * Route stop reference from the public API.
  */
-interface RouteStopRef {
+export interface RouteStopRef {
   order: number;
   site?: { slug: string; name: string; lat: number; lng: number };
   place?: { slug: string; name: string; lat: number; lng: number };
   photoPoint?: { name: string; lat: number; lng: number };
 }
 
-interface RouteDetailData {
+/** Detail data returned by the public routes API. */
+export interface RouteDetailData {
   slug: string;
   name: string;
-  transport: TransportMode;
+  transport: string;
   stops: RouteStopRef[];
 }
 
-async function fetchRouteDetail(citySlug: string, routeSlug: string, lang: LanguageCode): Promise<RouteDetailData | null> {
+/**
+ * Fetch route detail from the public API.
+ */
+export async function fetchRouteDetail(citySlug: string, routeSlug: string, lang: LanguageCode): Promise<RouteDetailData | null> {
   const langParam = lang !== 'tr' ? `?lang=${lang}` : '';
   try {
     const res = await fetch(`/api/cities/${citySlug}/routes/${routeSlug}${langParam}`);
@@ -40,7 +36,10 @@ async function fetchRouteDetail(citySlug: string, routeSlug: string, lang: Langu
   } catch { return null; }
 }
 
-function stopsToNavigatorStops(stops: RouteStopRef[]): NavigatorStop[] {
+/**
+ * Convert RouteStopRef[] to NavigatorStop[].
+ */
+export function stopsToNavigatorStops(stops: RouteStopRef[]): NavigatorStop[] {
   const result: NavigatorStop[] = [];
   for (const stop of stops) {
     const ref = stop.site ?? stop.place ?? stop.photoPoint;
@@ -51,85 +50,23 @@ function stopsToNavigatorStops(stops: RouteStopRef[]): NavigatorStop[] {
   return result;
 }
 
+/**
+ * Ön tanımlı rotalar listesi. "Bu rotayı başlat" tıklanınca
+ * onPreviewRoute callback'ini tetikler; önizleme + navigasyon
+ * CityOverlayHost tarafından yönetilir (burada değil).
+ */
 export function PredefinedRouteList({
   routes,
   citySlug,
   lang,
-  approximate,
-  center,
-  zoom,
+  onPreviewRoute,
 }: {
   readonly routes: readonly PublicRouteListItem[];
   readonly citySlug: string;
   readonly lang: LanguageCode;
-  readonly approximate: boolean;
-  readonly center: LatLng;
-  readonly zoom: number;
+  readonly onPreviewRoute: (routeSlug: string) => void;
 }) {
-  const [session, setSession] = useState<NavigatorSession | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function handleStart(routeSlug: string) {
-    setLoading(true);
-    setError(null);
-
-    const detail = await fetchRouteDetail(citySlug, routeSlug, lang);
-    if (!detail || detail.stops.length < 2) {
-      setError('Rota yüklenemedi veya yetersiz durak.');
-      setLoading(false);
-      return;
-    }
-
-    const resolution = await resolveStart();
-    setSession({
-      stops: stopsToNavigatorStops(detail.stops),
-      transportMode: detail.transport,
-      ...(resolution.kind === 'located' ? { start: resolution.start } : {}),
-      locationFallback: resolution.kind === 'fallback',
-    });
-    setLoading(false);
-  }
-
-  function handleExit() {
-    setSession(null);
-    setError(null);
-  }
-
-  // Navigasyon oturumu aktif: RouteBuilderSessionView (kendi MapView + RouteNavigator)
-  if (session) {
-    return (
-      <div className="route-builder-overlay" style={{ position: 'fixed', inset: 0, zIndex: 50, background: '#fff' }}>
-        <RouteBuilderSessionView
-          citySlug={citySlug}
-          lang={lang}
-          center={center}
-          zoom={zoom}
-          approximate={approximate}
-          cityMarkers={[]}
-          session={session}
-          onExit={handleExit}
-        />
-      </div>
-    );
-  }
-
-  // Yükleniyor
-  if (loading) {
-    return <p className="route-navigator__loading" role="status">{lang === 'en' ? 'Loading route…' : 'Rota hazırlanıyor…'}</p>;
-  }
-
-  // Hata
-  if (error) {
-    return (
-      <div>
-        <p className="route-navigator__error" role="alert">{error}</p>
-        <button type="button" onClick={() => setError(null)}>
-          {lang === 'en' ? 'Back' : 'Geri'}
-        </button>
-      </div>
-    );
-  }
+  const [loading, setLoading] = useState<string | null>(null);
 
   // Rota listesi
   if (routes.length === 0) {
@@ -170,8 +107,8 @@ export function PredefinedRouteList({
             <button
               type="button"
               className="cta cta--small"
-              onClick={() => handleStart(route.slug)}
-              disabled={loading}
+              onClick={() => onPreviewRoute(route.slug)}
+              disabled={loading !== null}
             >
               {lang === 'en' ? 'Start this route' : 'Bu rotayı başlat'}
             </button>

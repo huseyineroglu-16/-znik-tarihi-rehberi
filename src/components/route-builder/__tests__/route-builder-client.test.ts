@@ -57,13 +57,17 @@ import { createMapExtrasStore } from '@/lib/map/extras-store';
 import {
   CURRENT_POSITION_TIMEOUT_MS,
   mergeRouteMarkers,
+  normalizeUserRouteName,
   resolveStart,
   RouteBuilderClient,
   RouteBuilderSessionView,
   toNavigatorStops,
+  USER_ROUTE_NAME_MAX_LENGTH,
   type NavigatorSession,
   type RouteBuilderSite,
+  type UserRouteDraft,
 } from '@/components/route-builder/RouteBuilderClient';
+import { RouteBuilderSelectionSheet } from '@/components/route-builder/RouteBuilderSelectionSheet';
 import type { NavigatorStop } from '@/components/route-navigator/navigator-core';
 
 const CENTER = { lat: 40.4403, lng: 29.7203 };
@@ -553,4 +557,167 @@ describe('toNavigatorStops — Navigator durağı üretimi (fail-closed)', () =>
     expect(toNavigatorStops(SITES_ALL, new Set())).toEqual([]);
     expect(toNavigatorStops(SITES_ALL, new Set(['bad']))).toEqual([]);
   });
+
+  it('POZİTİF: durak sırası `sites` DİZİ sırasıdır — seçim (Set) sırası DEĞİL (sıralama UI’ı kapsam dışı; mevcut davranış)', () => {
+    // Set giriş sırası ters çevrilse bile duraklar sites sırasını izler.
+    const stops = toNavigatorStops(SITES_ALL, new Set(['b', 'a']));
+    expect(stops.map((s) => s.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('normalizeUserRouteName — geçici rota adı doğrulaması (fail-closed)', () => {
+  it('POZİTİF: geçerli ad döner (trim uygulanır)', () => {
+    expect(normalizeUserRouteName('  Surlar Turu  ')).toBe('Surlar Turu');
+  });
+
+  it('POZİTİF: tam 60 karakter geçerli (üst sınır dahil)', () => {
+    const name60 = 'a'.repeat(60);
+    expect(normalizeUserRouteName(name60)).toBe(name60);
+    expect(USER_ROUTE_NAME_MAX_LENGTH).toBe(60);
+  });
+
+  it('NEGATİF: boş / yalnız boşluk → null', () => {
+    expect(normalizeUserRouteName('')).toBeNull();
+    expect(normalizeUserRouteName('   \t\n  ')).toBeNull();
+  });
+
+  it('NEGATİF: 61+ karakter → null (üst sınır IHLAAL edilmez)', () => {
+    expect(normalizeUserRouteName('a'.repeat(61))).toBeNull();
+    expect(normalizeUserRouteName('a'.repeat(1000))).toBeNull();
+  });
+});
+
+describe('geçici rota kaydetme — sheet paneli (yalnız embedded + onSaveRoute)', () => {
+  function renderEmbeddedSheet(withSave: boolean): string {
+    return renderToStaticMarkup(
+      createElement(RouteBuilderClient, {
+        sites: SITES,
+        lang: 'tr',
+        citySlug: 'iznik',
+        center: CENTER,
+        zoom: 15,
+        approximate: false,
+        cityMarkers: CITY_MARKERS,
+        embedded: {
+          store: createMapExtrasStore(),
+          onClose: vi.fn(),
+          ...(withSave
+            ? { onSaveRoute: vi.fn<(draft: UserRouteDraft) => void>() }
+            : {}),
+        },
+      }),
+    );
+  }
+
+  it('POZİTİF: onSaveRoute VAR → "Rotayı Kaydet" + ad alanı (maxLength=60) + oturum ipucu render edilir', () => {
+    const html = renderEmbeddedSheet(true);
+    expect(html).toContain('Rotayı Kaydet');
+    expect(html).toContain('Rota adı');
+    expect(html).toContain('maxLength="60"');
+    expect(html).toContain('yalnız bu sayfa oturumunda bellekte tutulur');
+    // Başlangıçta ad boş → kaydet butonu devre dışı (fail-closed UX)
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>Rotayı Kaydet<\/button>/);
+  });
+
+  it('NEGATİF: onSaveRoute YOK (standalone) → kaydetme yüzeyi render EDİLMEZ', () => {
+    const html = renderEmbeddedSheet(false);
+    expect(html).not.toContain('Rotayı Kaydet');
+    expect(html).not.toContain('route-builder__save');
+  });
+
+  it('POZİTİF: sheet kontrollü savePanel — geçerli ad → kaydet butonu aktif; GPS ipucu YOK (kaydetme konum istemez)', () => {
+    const html = renderToStaticMarkup(
+      createElement(RouteBuilderSelectionSheet, {
+        lang: 'tr',
+        sites: SITES,
+        selected: new Set(['s1', 's2']),
+        transport: 'walking',
+        locating: false,
+        approximate: false,
+        canNavigate: true,
+        validStopsCount: 2,
+        minStops: 2,
+        maxStops: 25,
+        onToggle: vi.fn(),
+        onTransportChange: vi.fn(),
+        onNavigate: vi.fn(),
+        onClear: vi.fn(),
+        onClose: vi.fn(),
+        savePanel: {
+          name: 'Surlar Turu',
+          onNameChange: vi.fn(),
+          maxLength: USER_ROUTE_NAME_MAX_LENGTH,
+          canSave: true,
+          onSave: vi.fn(),
+        },
+      }),
+    );
+    expect(html).toContain('value="Surlar Turu"');
+    expect(html).toMatch(/<button[^>]*>Rotayı Kaydet<\/button>/);
+    // Kaydetme akışı GPS içermez — kaydet panelinde konum metni YOK
+    expect(html).not.toContain('Konum alınıyor');
+  });
+
+  it('POZİTİF: sheet savePanel (en) — İngilizce etiketler', () => {
+    const html = renderToStaticMarkup(
+      createElement(RouteBuilderSelectionSheet, {
+        lang: 'en',
+        sites: SITES,
+        selected: new Set(['s1']),
+        transport: 'walking',
+        locating: false,
+        approximate: false,
+        canNavigate: false,
+        validStopsCount: 1,
+        minStops: 2,
+        maxStops: 25,
+        onToggle: vi.fn(),
+        onTransportChange: vi.fn(),
+        onNavigate: vi.fn(),
+        onClear: vi.fn(),
+        onClose: vi.fn(),
+        savePanel: {
+          name: 'Walls Tour',
+          onNameChange: vi.fn(),
+          maxLength: USER_ROUTE_NAME_MAX_LENGTH,
+          canSave: false,
+          onSave: vi.fn(),
+        },
+      }),
+    );
+    expect(html).toContain('Save route');
+    expect(html).toContain('Route name');
+    expect(html).toContain('cleared when you refresh the page');
+  });
+});
+
+describe('kaynak taraması — geçici rota akışı §16.2 storage yasağı (yeni yüzeyler)', () => {
+  // Yorumlar ayıklanır — yalnızca GERÇEK kod kullanımı ihlal sayılır.
+  function stripComments(source: string): string {
+    return source
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/(^|[^:'"])\/\/[^\n]*/g, '$1');
+  }
+
+  const FILES = [
+    'src/components/route-builder/RouteBuilderSelectionSheet.tsx',
+    'src/components/routes/UserRouteList.tsx',
+    'src/components/CityOverlayHost.tsx',
+    'src/components/routes/RoutesOverlaySection.tsx',
+  ] as const;
+
+  for (const file of FILES) {
+    it(`NEGATİF: ${file} — rota verisi storage/URL yüzeylerine YAZILMAZ + HTML enjeksiyon yüzeyi yok`, () => {
+      const source = stripComments(
+        readFileSync(resolve(process.cwd(), file), 'utf8'),
+      );
+      expect(source).not.toContain('localStorage');
+      expect(source).not.toContain('sessionStorage');
+      expect(source).not.toContain('document.cookie');
+      expect(source).not.toContain('history.pushState');
+      expect(source).not.toContain('history.replaceState');
+      expect(source).not.toContain('URLSearchParams');
+      expect(source).not.toContain('dangerouslySetInnerHTML');
+    });
+  }
 });

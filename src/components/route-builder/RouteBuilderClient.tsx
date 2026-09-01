@@ -181,11 +181,43 @@ export interface NavigatorSession {
   readonly locationFallback: boolean;
 }
 
+// ═══════════════ Geçici kullanıcı rotası (bellek-içi, §16.2) ═══════════════
+
+/** Geçici rota adı üst sınırı (UX sınırı; doğruluk otoritesi normalize fn). */
+export const USER_ROUTE_NAME_MAX_LENGTH = 60;
+
+/** Kaydedilecek geçici rota taslağı — host'un bellek-içi state'ine gider. */
+export interface UserRouteDraft {
+  readonly name: string;
+  readonly stops: readonly NavigatorStop[];
+  readonly transportMode: TransportOption;
+}
+
+/**
+ * Geçici rota adını doğrular (test edilebilir saf yardımcı): trim + boş
+ * olmayan + ≤60 karakter; aksi halde null (fail-closed). Ad YALNIZ metin
+ * olarak render edilir (React escape — HTML enjeksiyon yüzeyi yok).
+ */
+export function normalizeUserRouteName(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0 || trimmed.length > USER_ROUTE_NAME_MAX_LENGTH) {
+    return null;
+  }
+  return trimmed;
+}
+
 export interface RouteBuilderEmbeddedOptions {
   /** Shared external store — navigator lift çıktısı bu store'a yazılır. */
   readonly store: MapExtrasStore;
   /** Host kapatma (embedded modda router.push YERİNE kullanılır). */
   readonly onClose: () => void;
+  /**
+   * Geçici rota kaydetme (opsiyonel): ad + duraklar + ulaşım modu host'un
+   * BELLEK-İÇİ React state'ine iletilir (§16.2 — localStorage/
+   * sessionStorage/URL/DB/analytics YASAK; sayfa yenilenince silinir).
+   * Kaydetme GPS GEREKTİRMEZ (konum istenmez).
+   */
+  readonly onSaveRoute?: (draft: UserRouteDraft) => void;
 }
 
 /**
@@ -331,6 +363,8 @@ export function RouteBuilderClient({
   const [transport, setTransport] = useState<TransportOption>('walking');
   const [session, setSession] = useState<NavigatorSession | null>(null);
   const [locating, setLocating] = useState(false);
+  /** Geçici rota adı — yalnız React state (storage YASAK, §16.2). */
+  const [routeName, setRouteName] = useState('');
 
   /** Gönderilebilir duraklar: seçili + geçerli koordinatlı (fail-closed). */
   const validStops = useMemo(
@@ -382,6 +416,26 @@ export function RouteBuilderClient({
     setSession(null);
   }
 
+  /**
+   * "Rotayı Kaydet": geçerli seçimi (≥MIN_STOPS geçerli durak) ad ile
+   * host'un bellek-içi state'ine kaydeder. GPS İSTENMEZ (resolveStart
+   * ÇAĞRILMAZ — kaydetme konumdan bağımsızdır; konum yalnız "Başlat"
+   * anında, kayıtlı rotada çözülür). Durak sırası = `sites` dizi sırası
+   * (yayınlanmış liste sırası); sürükle-bırak sıralama UI'ı kapsam dışıdır.
+   */
+  function handleSaveRoute(): void {
+    const save = embedded?.onSaveRoute;
+    if (!save) return;
+    const name = normalizeUserRouteName(routeName);
+    if (name === null || validStops.length < MIN_STOPS) return;
+    save({
+      name,
+      stops: toNavigatorStops(sites, selected),
+      transportMode: transport,
+    });
+    setRouteName('');
+  }
+
   /** Seçim aşaması: host haritasına EMPTY_EXTRAS iletir (mount + unmount). */
   function FlushEmptyExtras({
     store: s,
@@ -415,6 +469,21 @@ export function RouteBuilderClient({
     onNavigate: handleNavigate,
     onClear: handleClear,
     onClose: embedded?.onClose ?? (() => { router.push(`/${citySlug}`); }),
+    // Kaydetme paneli YALNIZ host onSaveRoute sağlarsa (embedded akış);
+    // standalone modda kaydetme yüzeyi yok.
+    ...(embedded?.onSaveRoute
+      ? {
+          savePanel: {
+            name: routeName,
+            onNameChange: setRouteName,
+            maxLength: USER_ROUTE_NAME_MAX_LENGTH,
+            canSave:
+              validStops.length >= MIN_STOPS &&
+              normalizeUserRouteName(routeName) !== null,
+            onSave: handleSaveRoute,
+          },
+        }
+      : {}),
   };
 
   // ─── Oturum aktif: tek harita + RouteNavigator paneli (map-3d-pwa) ───
