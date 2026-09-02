@@ -605,6 +605,21 @@ button.cta[disabled] {
   white-space: nowrap;
 }
 
+/* Buton elemanları için normalize (Link'lere ek olarak). */
+button.city-top-actions__btn {
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  background: rgba(255, 253, 248, 0.90);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  -webkit-appearance: none;
+  appearance: none;
+  padding: 6px 11px;
+  border-radius: var(--r-pill);
+  color: var(--c-primary-strong);
+}
+
 @media (max-width: 480px) {
   .city-top-actions__btn {
     padding: 5px 8px;
@@ -613,6 +628,100 @@ button.cta[disabled] {
   }
   .city-top-actions__icon {
     font-size: 12px;
+  }
+}
+
+/* ------------------------------------------------ Harita stili dropdown menü */
+.city-style-dropdown {
+  position: relative;
+  display: inline-flex;
+}
+
+.city-style-dropdown__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 140px;
+  padding: 6px;
+  background: rgba(255, 253, 248, 0.96);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 12px;
+  box-shadow: 0 8px 28px rgba(17, 64, 79, 0.20), 0 2px 6px rgba(0, 0, 0, 0.08);
+  animation: menuSlideDown 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes menuSlideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.city-style-dropdown__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--c-primary-strong);
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.1s ease, color 0.1s ease;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.city-style-dropdown__item:hover {
+  background: rgba(17, 64, 79, 0.06);
+  color: var(--c-primary);
+}
+
+.city-style-dropdown__item--active {
+  background: rgba(17, 64, 79, 0.08);
+  font-weight: 600;
+}
+
+.city-style-dropdown__item-icon {
+  font-size: 16px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.city-style-dropdown__item-label {
+  flex: 1;
+  line-height: 1.2;
+}
+
+.city-style-dropdown__item-check {
+  font-size: 12px;
+  color: var(--c-accent);
+  flex-shrink: 0;
+}
+
+@media (max-width: 480px) {
+  .city-style-dropdown__menu {
+    min-width: 120px;
+    right: 0;
+  }
+  .city-style-dropdown__item {
+    font-size: 12px;
+    padding: 7px 8px;
   }
 }
 

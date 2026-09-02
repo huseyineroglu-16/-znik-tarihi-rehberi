@@ -39,7 +39,7 @@ export type Unsubscribe = () => void;
 
 // ═══════════════ 1. MapProvider (spec §11.1–11.2) ═══════════════
 
-export type MapStyleId = 'standard' | 'satellite' | 'historical';
+export type MapStyleId = 'standard' | 'satellite' | 'historical' | 'night';
 
 export interface MapInitOptions {
   readonly center: LatLng;
@@ -196,6 +196,23 @@ export interface MapHandle {
     },
   ): void;
   destroy(): void;
+
+  /**
+   * Harita stilini çalışma zamanında değiştirir (haritayı yeniden kurmaz).
+   * Adapter, mapbox-gl `map.setStyle(url)` (varsayılan diff:true) ile uygular —
+   * Mapbox sadece değişen tile/layer'ları günceller, mevcut marker/layer/source
+   * korunur.
+   *
+   * GÜVENLİK (spec §11.1, §9.4):
+   *  - Stil URL'si yalnızca SABİT STYLE_URLS kaydından lookup edilir;
+   *    dış girdi/styleId dışı parametre ALMAZ.
+   *  - Rastgele URL/style string'i kabul EDİLMEZ (fail-closed).
+   *  - CSP `api.mapbox.com` connect-src'i tüm `mapbox://styles/…` stilleri
+   *    için yeterlidir — ek CSP izni GEREKMEZ.
+   *
+   * MapLibre portability: Maplibre `map.setStyle(url)` ile birebir eşlenir.
+   */
+  setStyle(styleId: MapStyleId): void;
 }
 
 /** İlk implementasyon: Mapbox adapter; MapLibre adapter'ı aynı kontratı uygular (spec §3.2) */

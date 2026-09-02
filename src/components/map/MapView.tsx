@@ -11,6 +11,7 @@ import type {
   MapStyleId,
   RouteLineData,
 } from '@/lib/providers/types';
+import { registerSetStyle } from '@/lib/map/style-store';
 import { Model3DViewer } from '@/components/model3d/Model3DViewer';
 import { createUserLocationFocus } from '@/components/map/user-location-focus';
 import { createFitBoundsOnce } from '@/components/map/fit-bounds-once';
@@ -230,6 +231,9 @@ function MapCanvas({
         }
 
         handleRef.current = handle;
+        // Harita stili değiştirme fonksiyonunu store'a kaydet (CityQuickActions
+        // butonundan erişim için — ADR-0011 Karar 4).
+        registerSetStyle((id) => handle.setStyle(id));
         appliedRouteIdsRef.current = new Set();
         appliedMarkerIdsRef.current = new Set();
         setState('ready');
@@ -238,6 +242,7 @@ function MapCanvas({
           unsubscribeMarkerClick();
           unsubscribeModelClick();
           unsubscribeUserInteraction?.();
+          registerSetStyle(null);
           handleRef.current = null;
           handle.destroy();
         };

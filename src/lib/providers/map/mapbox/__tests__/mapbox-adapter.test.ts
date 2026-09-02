@@ -53,6 +53,8 @@ const { mapInstance, markerInstances, MapboxMarker, mapboxglMock, mapSources } =
     setLayoutProperty: vi.fn(),
     remove: vi.fn(),
     easeTo: vi.fn(),
+    getStyle: vi.fn(() => ({ name: 'standard' })),
+    setStyle: vi.fn(),
   };
 
   const MapboxMarker = vi.fn().mockImplementation(function ({
@@ -835,5 +837,80 @@ describe('mapbox adapter (spec §11.1–11.2)', () => {
 
     expect(() => dragHandler!()).not.toThrow();
     handle.destroy();
+  });
+
+  // ─── setStyle (gece modu — ADR-0011) ───
+
+  it('POZİTİF: setStyle("night") → map.setStyle dark-v11 URL ile çağrılır', async () => {
+    const provider = createMapboxMapProvider();
+    const handle = await provider.createMap(CONTAINER, INIT);
+
+    handle.setStyle('night');
+
+    expect(mapInstance.setStyle).toHaveBeenCalledWith(
+      'mapbox://styles/mapbox/dark-v11',
+    );
+    handle.destroy();
+  });
+
+  it('POZİTİF: setStyle("satellite") → map.setStyle satellite URL ile çağrılır', async () => {
+    const provider = createMapboxMapProvider();
+    const handle = await provider.createMap(CONTAINER, INIT);
+
+    handle.setStyle('satellite');
+
+    expect(mapInstance.setStyle).toHaveBeenCalledWith(
+      'mapbox://styles/mapbox/satellite-streets-v12',
+    );
+    handle.destroy();
+  });
+
+  it('POZİTİF: setStyle("historical") → map.setStyle standard URL ile çağrılır (fallback)', async () => {
+    const provider = createMapboxMapProvider();
+    const handle = await provider.createMap(CONTAINER, INIT);
+
+    handle.setStyle('historical');
+
+    expect(mapInstance.setStyle).toHaveBeenCalledWith(
+      'mapbox://styles/mapbox/standard',
+    );
+    handle.destroy();
+  });
+
+  it('NEGATİF: bilinmeyen styleId → no-op (fail-safe, exception atmaz)', async () => {
+    const provider = createMapboxMapProvider();
+    const handle = await provider.createMap(CONTAINER, INIT);
+
+    // Bilinmeyen styleId: MapStyleId olmayan bir değer.
+    // TypeScript derleme zamanında engeller ama runtime için kontrol edilir.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (handle as any).setStyle('unknown_style');
+    expect(mapInstance.setStyle).not.toHaveBeenCalled();
+
+    handle.destroy();
+  });
+
+  it('NEGATİF: aynı stil tekrar çağrılır → map.setStyle çağrılmaz (gereksiz re-render yok)', async () => {
+    const provider = createMapboxMapProvider();
+    const handle = await provider.createMap(CONTAINER, INIT);
+
+    // İlk çağrı: lastStyleId null → setStyle çalışır
+    handle.setStyle('standard');
+    expect(mapInstance.setStyle).toHaveBeenCalledTimes(1);
+
+    // İkinci çağrı: lastStyleId === 'standard' → dedup, setStyle çağrılmaz
+    vi.clearAllMocks();
+    handle.setStyle('standard');
+    expect(mapInstance.setStyle).not.toHaveBeenCalled();
+
+    handle.destroy();
+  });
+
+  it('POZİTİF: destroy sonrası setStyle → throw (assertAlive)', async () => {
+    const provider = createMapboxMapProvider();
+    const handle = await provider.createMap(CONTAINER, INIT);
+
+    handle.destroy();
+    expect(() => handle.setStyle('night')).toThrow('handle destroyed');
   });
 });

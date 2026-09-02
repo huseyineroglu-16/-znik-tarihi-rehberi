@@ -74,6 +74,9 @@ const STYLE_URLS: Record<MapStyleId, string> = {
   // Tarihi stil (custom) içerik fazında env üzerinden eklenecek; o zamana
   // kadar güvenli fallback: standart stil (fail-safe, hata YOK).
   historical: 'mapbox://styles/mapbox/standard',
+  // Gece modu: dark-v11. CSP api.mapbox.com izni yeterlidir (§11.1,
+  // ADR-0011 Karar 5 — ek CSP gerekmez).
+  night: 'mapbox://styles/mapbox/dark-v11',
 };
 
 interface MarkerEntry {
@@ -334,6 +337,7 @@ export function createMapboxMapProvider(): MapProvider {
       const modelClickHandlers = new Set<(model: MapModelPlacement) => void>();
       const userInteractionHandlers = new Set<() => void>();
       let destroyed = false;
+      let lastStyleId: MapStyleId | null = null;
 
       function triggerUserInteraction(): void {
         for (const handler of userInteractionHandlers) {
@@ -734,6 +738,19 @@ flyTo(center: LatLng, zoom: number, pitch?: number): void {
             const dirIndex = Math.round(headingDeg / 45) % 8;
             userLocationHeadingElement.className = `map-user-location__heading map-user-location__heading--d${dirIndex}`;
           }
+        },
+
+        setStyle(styleId: MapStyleId): void {
+          assertAlive();
+          const url = STYLE_URLS[styleId];
+          // Bilinmeyen stil → no-op (fail-safe; exception atmaz, sessiz kalır).
+          if (!url) return;
+          // Mevcut stille aynıysa atla (gereksiz re-render yok).
+          // `map.getStyle()?.name` KULLANILMAZ — dönen string "Mapbox Standard"
+          // gibi insan-okunur isimdir, styleId ile eşleşmez.
+          if (lastStyleId === styleId) return;
+          map.setStyle(url);
+          lastStyleId = styleId;
         },
 
         destroy(): void {
