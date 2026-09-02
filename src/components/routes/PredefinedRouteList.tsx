@@ -74,7 +74,11 @@ export function PredefinedRouteList({
   }
 
   return (
-    <ul className="card-list predefined-route-list">
+    <section className="predefined-route-section">
+      <h3 className="predefined-route-section__title">
+        {lang === 'en' ? 'Route Suggestions' : 'Rota Tavsiyeleri'}
+      </h3>
+      <ul className="card-list predefined-route-list">
       {routes.map((route) => {
         const name = typeof route.name === 'object' && route.name !== null
           ? String((route.name as Record<string, string>)[lang] ?? (route.name as Record<string, string>).tr ?? route.slug)
@@ -116,5 +120,6 @@ export function PredefinedRouteList({
         );
       })}
     </ul>
+    </section>
   );
 }

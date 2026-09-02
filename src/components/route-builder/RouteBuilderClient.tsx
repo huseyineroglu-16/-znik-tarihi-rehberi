@@ -363,8 +363,6 @@ export function RouteBuilderClient({
   const [transport, setTransport] = useState<TransportOption>('walking');
   const [session, setSession] = useState<NavigatorSession | null>(null);
   const [locating, setLocating] = useState(false);
-  /** Geçici rota adı — yalnız React state (storage YASAK, §16.2). */
-  const [routeName, setRouteName] = useState('');
 
   /** Gönderilebilir duraklar: seçili + geçerli koordinatlı (fail-closed). */
   const validStops = useMemo(
@@ -416,26 +414,6 @@ export function RouteBuilderClient({
     setSession(null);
   }
 
-  /**
-   * "Rotayı Kaydet": geçerli seçimi (≥MIN_STOPS geçerli durak) ad ile
-   * host'un bellek-içi state'ine kaydeder. GPS İSTENMEZ (resolveStart
-   * ÇAĞRILMAZ — kaydetme konumdan bağımsızdır; konum yalnız "Başlat"
-   * anında, kayıtlı rotada çözülür). Durak sırası = `sites` dizi sırası
-   * (yayınlanmış liste sırası); sürükle-bırak sıralama UI'ı kapsam dışıdır.
-   */
-  function handleSaveRoute(): void {
-    const save = embedded?.onSaveRoute;
-    if (!save) return;
-    const name = normalizeUserRouteName(routeName);
-    if (name === null || validStops.length < MIN_STOPS) return;
-    save({
-      name,
-      stops: toNavigatorStops(sites, selected),
-      transportMode: transport,
-    });
-    setRouteName('');
-  }
-
   /** Seçim aşaması: host haritasına EMPTY_EXTRAS iletir (mount + unmount). */
   function FlushEmptyExtras({
     store: s,
@@ -469,21 +447,6 @@ export function RouteBuilderClient({
     onNavigate: handleNavigate,
     onClear: handleClear,
     onClose: embedded?.onClose ?? (() => { router.push(`/${citySlug}`); }),
-    // Kaydetme paneli YALNIZ host onSaveRoute sağlarsa (embedded akış);
-    // standalone modda kaydetme yüzeyi yok.
-    ...(embedded?.onSaveRoute
-      ? {
-          savePanel: {
-            name: routeName,
-            onNameChange: setRouteName,
-            maxLength: USER_ROUTE_NAME_MAX_LENGTH,
-            canSave:
-              validStops.length >= MIN_STOPS &&
-              normalizeUserRouteName(routeName) !== null,
-            onSave: handleSaveRoute,
-          },
-        }
-      : {}),
   };
 
   // ─── Oturum aktif: tek harita + RouteNavigator paneli (map-3d-pwa) ───
@@ -504,6 +467,17 @@ export function RouteBuilderClient({
               setSession(null);
               embedded.store.setState(EMPTY_EXTRAS);
             }}
+            {...(embedded.onSaveRoute
+              ? {
+                  onSaveRoute: (name: string) => {
+                    const save = embedded.onSaveRoute!;
+                    const valid = toNavigatorStops(sites, selected);
+                    if (valid.length >= MIN_STOPS && name.trim().length > 0) {
+                      save({ name: name.trim(), stops: valid, transportMode: transport });
+                    }
+                  },
+                }
+              : {})}
           >
             {(mapProps) => {
               // SENKRON: RENDER ANINDA mapProps store'a yazılır.

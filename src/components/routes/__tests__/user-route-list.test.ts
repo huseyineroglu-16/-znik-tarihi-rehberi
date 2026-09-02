@@ -53,11 +53,8 @@ function renderList(
   return renderToStaticMarkup(
     createElement(UserRouteList, {
       routes,
-      citySlug: 'iznik',
       lang,
-      approximate: false,
-      center: CENTER,
-      zoom: 15,
+      onStartRoute: () => undefined,
       onRemove: () => undefined,
     }),
   );
@@ -68,12 +65,12 @@ describe('UserRouteList — SSR işaretlemesi', () => {
     expect(renderList([])).toBe('');
   });
 
-  it('POZİTİF: kayıtlı rotalar "Rotalarım" altında listelenir — ad, durak sayısı, ulaşım rozeti, Başlat/Sil', () => {
+  it('POZİTİF: kayıtlı rotalar "Kullanıcı Rotaları" altında listelenir — ad, durak sayısı, ulaşım rozeti, Başlat/Sil', () => {
     const html = renderList([
       makeRoute(),
       makeRoute({ id: 'user-route-2', name: 'Göl Turu', transportMode: 'bike' }),
     ]);
-    expect(html).toContain('Rotalarım');
+    expect(html).toContain('Kullanıcı Rotaları');
     expect(html).toContain('Surlar Turu');
     expect(html).toContain('Göl Turu');
     expect(html).toContain('2 durak');
@@ -82,12 +79,12 @@ describe('UserRouteList — SSR işaretlemesi', () => {
     expect(html).toContain('Başlat');
     expect(html).toContain('Sil');
     // Oturum ipucu (bellek-içi — yenilemede silinir)
-    expect(html).toContain('yalnız bu sayfa oturumunda saklanır');
+    expect(html).toContain('Kullanıcı rotaları yalnız bu sayfa oturumunda saklanır');
   });
 
   it('POZİTİF: (en) İngilizce etiketler', () => {
     const html = renderList([makeRoute({ transportMode: 'car' })], 'en');
-    expect(html).toContain('My routes');
+    expect(html).toContain('Your Routes');
     expect(html).toContain('2 stops');
     expect(html).toContain('Car');
     expect(html).toContain('Start');

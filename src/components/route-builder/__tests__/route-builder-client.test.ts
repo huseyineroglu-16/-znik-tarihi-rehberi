@@ -609,14 +609,11 @@ describe('geçici rota kaydetme — sheet paneli (yalnız embedded + onSaveRoute
     );
   }
 
-  it('POZİTİF: onSaveRoute VAR → "Rotayı Kaydet" + ad alanı (maxLength=60) + oturum ipucu render edilir', () => {
+  it('NEGATİF: onSaveRoute VAR (embedded) → kaydetme yüzeyi sheet\'te DEĞİL, RouteNavigator hazır panelinde gösterilir', () => {
     const html = renderEmbeddedSheet(true);
-    expect(html).toContain('Rotayı Kaydet');
-    expect(html).toContain('Rota adı');
-    expect(html).toContain('maxLength="60"');
-    expect(html).toContain('yalnız bu sayfa oturumunda bellekte tutulur');
-    // Başlangıçta ad boş → kaydet butonu devre dışı (fail-closed UX)
-    expect(html).toMatch(/<button[^>]*disabled[^>]*>Rotayı Kaydet<\/button>/);
+    // Kaydetme sheet'te DEĞİL — RouteNavigator'ın ready panelinde (active session)
+    expect(html).not.toContain('Rotayı Kaydet');
+    expect(html).not.toContain('Rota adı');
   });
 
   it('NEGATİF: onSaveRoute YOK (standalone) → kaydetme yüzeyi render EDİLMEZ', () => {

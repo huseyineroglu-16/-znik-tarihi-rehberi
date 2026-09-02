@@ -148,6 +148,22 @@ export function CityOverlayHost({
     setNavLoading(false);
   }, [citySlug, lang]);
 
+  /** Kullanıcı rotası başlat → GPS al, RouteNavigator mount (tüm rotalar AYNI desen). */
+  const handleStartUserRoute = useCallback(async (route: SavedUserRoute) => {
+    if (route.stops.length < 2) return;
+    setRoutesOpen(false);
+    setNavLoading(true);
+
+    const resolution = await resolveStart();
+    setNavSession({
+      stops: route.stops,
+      transportMode: route.transportMode,
+      ...(resolution.kind === 'located' ? { start: resolution.start } : {}),
+      locationFallback: resolution.kind === 'fallback',
+    });
+    setNavLoading(false);
+  }, []);
+
   /** Navigasyon çıkış. */
   const handleNavExit = useCallback(() => {
     setNavSession(null);
@@ -200,11 +216,8 @@ export function CityOverlayHost({
         userRoutesSection={
           <UserRouteList
             routes={userRoutes}
-            citySlug={citySlug}
             lang={lang}
-            approximate={approximate}
-            center={center}
-            zoom={zoom}
+            onStartRoute={handleStartUserRoute}
             onRemove={handleRemoveUserRoute}
           />
         }

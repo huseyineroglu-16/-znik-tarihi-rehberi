@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { MapUserLocationView } from '@/components/map/MapView';
 import type {
   BBox,
@@ -86,6 +86,9 @@ export interface RouteNavigatorProps {
   /** GPS alınamadı → "rota ilk duraktan başlar" UI bilgilendirmesi. */
   readonly locationFallback?: boolean;
   readonly onExit?: () => void;
+  /** Opsiyonel: rota hazırken "Rotayı Kaydet" butonu (kullanıcı rotaları).
+   *  Kullanıcının girdiği ad ile çağrılır. */
+  readonly onSaveRoute?: ((name: string) => void) | undefined;
   /**
    * Harita lift'i: parent (RouteBuilderClient) MapView'ini bu render-prop
    * ile render eder; map prop'ları Navigator'dan ödünç alınır.
@@ -345,6 +348,7 @@ export interface RouteNavigatorViewProps {
   readonly onStop: () => void;
   readonly onRetry: () => void;
   readonly onExit?: (() => void) | undefined;
+  readonly onSaveRoute?: ((name: string) => void) | undefined;
 }
 
 /**
@@ -364,8 +368,17 @@ export function RouteNavigatorView({
   onStop,
   onRetry,
   onExit,
+  onSaveRoute,
 }: RouteNavigatorViewProps) {
+  const [saveName, setSaveName] = useState('');
+  const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const labels = LABELS[lang];
+
+  useEffect(() => {
+    if (!savedMessage) return;
+    const timer = setTimeout(() => setSavedMessage(null), 2500);
+    return () => clearTimeout(timer);
+  }, [savedMessage]);
   const plan = state.plan;
   const showApproximateLabel = approximate || plan?.approximate === true;
   const navigationActive = state.navigation === 'active';
@@ -534,6 +547,41 @@ export function RouteNavigatorView({
               ) : null}
             </div>
 
+            {onSaveRoute ? (
+              <div className="route-navigator__save">
+                <input
+                  type="text"
+                  className="route-navigator__save-input"
+                  placeholder={lang === 'en' ? 'Route name…' : 'Rota adı…'}
+                  maxLength={60}
+                  value={saveName}
+                  onChange={(e) => setSaveName(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="route-navigator__btn route-navigator__btn--save"
+                  disabled={saveName.trim().length === 0}
+                  onClick={() => {
+                    const name = saveName.trim();
+                    if (name.length > 0) {
+                      onSaveRoute(name);
+                      setSaveName('');
+                      setSavedMessage(name);
+                    }
+                  }}
+                >
+                  {lang === 'en' ? 'Save Route' : 'Rotayı Kaydet'}
+                </button>
+              </div>
+            ) : null}
+            {savedMessage ? (
+              <p className="route-navigator__saved" role="status">
+                {lang === 'en'
+                  ? `"${savedMessage}" saved ✓`
+                  : `"${savedMessage}" kaydedildi ✓`}
+              </p>
+            ) : null}
+
             {state.rerouting ? (
               <p className="route-navigator__rerouting" role="status">
                 {labels.rerouting}
@@ -647,6 +695,7 @@ export function RouteNavigator(props: RouteNavigatorProps) {
         onStop={() => controller.stop()}
         onRetry={() => controller.retry()}
         onExit={props.onExit}
+        onSaveRoute={props.onSaveRoute}
       />
     </section>
   );
