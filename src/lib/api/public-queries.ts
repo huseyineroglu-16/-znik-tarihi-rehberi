@@ -12,6 +12,7 @@ import {
   publishedSitesWhere,
 } from '@/lib/db/published';
 import { filterAllowedCdnUrls, isAllowedCdnUrl } from '@/lib/seo/cdn-assets';
+import { getSiteRatingStats, getSiteRatingStatsBatch } from './site-ratings';
 
 /**
  * Public API + public sayfa (server component) ortak sorgu yardımcıları
@@ -88,9 +89,12 @@ export interface PublicSiteListItem {
   lng: number;
   featured: boolean;
   coverImage: string | null;
+  ratingAverage: number | null;
+  ratingCount: number;
 }
 
 const SITE_LIST_SELECT = {
+  id: true,
   slug: true,
   name: true,
   category: true,
@@ -116,10 +120,26 @@ export async function listPublishedSites(
     orderBy: [{ featured: 'desc' }, { slug: 'asc' }],
     take: Math.min(options?.take ?? MAX_LIST_TAKE, MAX_LIST_TAKE),
   });
-  return sites.map((site) => ({
-    ...site,
-    coverImage: isAllowedCdnUrl(site.coverImage) ? site.coverImage : null,
-  }));
+
+  const siteIds = sites.map((s) => s.id);
+  const ratingMap = await getSiteRatingStatsBatch(siteIds);
+
+  return sites.map((site) => {
+    const rating = ratingMap.get(site.id);
+    return {
+      slug: site.slug,
+      name: site.name,
+      category: site.category,
+      periods: site.periods,
+      shortDescription: site.shortDescription,
+      lat: site.lat,
+      lng: site.lng,
+      featured: site.featured,
+      coverImage: isAllowedCdnUrl(site.coverImage) ? site.coverImage : null,
+      ratingAverage: rating?.average ?? null,
+      ratingCount: rating?.count ?? 0,
+    };
+  });
 }
 
 /** Published eserlerin kategori seti — kesfet sayfası sunucu tarafı
@@ -161,6 +181,8 @@ export interface PublicSiteDetail {
   coverImage: string | null;
   gallery: string[];
   updatedAt: Date;
+  ratingAverage: number | null;
+  ratingCount: number;
   /** Yalnız published + APPROVED + CLEAN modeller (§7.2, §7.5) — 3D yuvası. */
   models: {
     id: string;
@@ -192,6 +214,7 @@ export async function findPublishedSiteBySlug(
   const site = await prisma.site.findFirst({
     where: publishedSitesWhere(cityId, { slug: siteSlug }),
     select: {
+      id: true,
       slug: true,
       name: true,
       alternativeNames: true,
@@ -246,10 +269,16 @@ export async function findPublishedSiteBySlug(
     },
   });
   if (!site) return null;
+
+  const { id: _id, ...siteData } = site;
+  const ratingStats = await getSiteRatingStats(site.id);
+
   return {
-    ...site,
+    ...siteData,
     coverImage: isAllowedCdnUrl(site.coverImage) ? site.coverImage : null,
     gallery: filterAllowedCdnUrls(site.gallery),
+    ratingAverage: ratingStats?.average ?? null,
+    ratingCount: ratingStats?.count ?? 0,
     models: site.models
       .filter((model) =>
         isValidSha256Checksum(model.modelFileChecksum ?? model.fileChecksum) &&

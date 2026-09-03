@@ -20,6 +20,7 @@ import { CdnImage } from '@/components/CdnImage';
 import { JsonLd } from '@/components/JsonLd';
 import { AudioSlot } from '@/components/slots/AudioSlot';
 import { Model3DSlot } from '@/components/slots/Model3DSlot';
+import { StarRatingClient } from '@/components/StarRatingClient';
 
 /**
  * /{city}/eser/{slug} — eser detay sayfası (spec §9.2, §13.1).
@@ -253,6 +254,16 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
                 : {}),
             }))}
         />
+        <section className="site-section" aria-label={lang === 'en' ? 'Ratings' : 'Puanlar'}>
+          <h2>{lang === 'en' ? 'Rate this site' : 'Bu eseri puanla'}</h2>
+          <StarRatingClient
+            citySlug={cityRecord.slug}
+            siteSlug={site.slug}
+            initialAverage={site.ratingAverage}
+            initialCount={site.ratingCount}
+            lang={lang}
+          />
+        </section>
       </div>
 
       <CityNav

@@ -9,6 +9,8 @@ vi.mock('@/lib/db/prisma', () => ({
     routeTemplate: { findFirst: vi.fn(), findMany: vi.fn() },
     place: { findFirst: vi.fn(), findMany: vi.fn() },
     photoPoint: { findMany: vi.fn() },
+    // Rate/Rating system: getSiteRatingStatsBatch → groupBy
+    siteRating: { groupBy: vi.fn(), aggregate: vi.fn(), findUnique: vi.fn() },
   },
 }));
 
@@ -33,6 +35,7 @@ import { PLACE_CATEGORY_WHITELIST } from '@/components/PlaceListView';
 const cityFindFirst = vi.mocked(prisma.city.findFirst);
 const siteFindMany = vi.mocked(prisma.site.findMany);
 const placeFindMany = vi.mocked(prisma.place.findMany);
+const siteRatingGroupBy = vi.mocked(prisma.siteRating.groupBy);
 
 /**
  * /{city}/kesfet, /{city}/yemek, /{city}/mola, /{city}/koleksiyon,
@@ -134,9 +137,11 @@ function mockSiteFindMany() {
       if ((args as { distinct?: unknown } | undefined)?.distinct) {
         return [{ category: 'cami' }, { category: 'müze' }];
       }
-      return SITE_LIST;
+      // map SITE_LIST entries to include id for getSiteRatingStatsBatch
+      return SITE_LIST.map((s, i) => ({ ...s, id: `site-${i}` }));
     }) as never,
   );
+  siteRatingGroupBy.mockResolvedValue([] as never);
 }
 
 describe('/{city}/kesfet — kategori filtresi server-side whitelist (spec §9.2)', () => {
@@ -158,8 +163,13 @@ describe('/{city}/kesfet — kategori filtresi server-side whitelist (spec §9.2
 
   it('whitelistli kategori sorguya girer', async () => {
     await render(ExplorePage(pageProps({ city: 'iznik' }, { kategori: 'cami' })));
+    // Filter: exclude distinct calls AND the getSiteRatingStatsBatch call
+    // (which has no category field in its where clause)
     const listCalls = siteFindMany.mock.calls.filter(
-      ([args]) => !(args as { distinct?: unknown }).distinct,
+      ([args]) => {
+        const a = args as { where?: Record<string, unknown>; distinct?: unknown } | undefined;
+        return !a?.distinct && a?.where?.cityId != null;
+      },
     );
     const mainListCall = listCalls[listCalls.length - 1];
     const where = (mainListCall![0] as { where: unknown }).where as Record<string, unknown>;

@@ -167,7 +167,23 @@ export function RouteBuilderSelectionSheet({
                           disabled={!selected.has(site.slug) && selected.size >= maxStops}
                           onChange={() => onToggle(site.slug)}
                         />
-                        {site.name}
+                        <span className="route-builder__site-label">
+                          <span className="route-builder__site-name">{site.name}</span>
+                          {site.ratingAverage != null ? (
+                            <span className="rating-badge">
+                              <span className="rating-badge__stars">
+                                {'★'.repeat(Math.round(site.ratingAverage))}
+                                {'☆'.repeat(5 - Math.round(site.ratingAverage))}
+                              </span>
+                              <span className="rating-badge__count">({site.ratingCount ?? 0})</span>
+                            </span>
+                          ) : (
+                            <span className="rating-badge">
+                              <span className="rating-badge__stars">☆☆☆☆☆</span>
+                              <span className="rating-badge__count">(0)</span>
+                            </span>
+                          )}
+                        </span>
                       </label>
                     </li>
                   ))}

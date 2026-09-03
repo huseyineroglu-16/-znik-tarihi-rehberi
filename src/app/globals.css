@@ -1161,7 +1161,119 @@ button.city-top-actions__btn {
 .map-user-location__heading--d6 { transform: rotate(270deg); }
 .map-user-location__heading--d7 { transform: rotate(315deg); }
 
-/* ======================================================== ESER DETAYI   */
+/* ============================================================ YILDIZ PUANLAMA   */
+.star-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  line-height: 1;
+}
+
+.star-rating__stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.star-rating__star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--c-line);
+  transition: transform 0.12s ease, color 0.12s ease;
+  cursor: default;
+}
+
+.star-rating__star--interactive {
+  cursor: pointer;
+}
+
+.star-rating__star--interactive:hover {
+  transform: scale(1.15);
+}
+
+.star-rating__star--interactive:focus-visible {
+  outline: 2px solid var(--c-gold);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.star-rating__star--filled {
+  color: var(--c-gold);
+}
+
+.star-rating__count {
+  font-size: 13px;
+  color: var(--c-ink-soft);
+  margin-left: var(--s-1);
+}
+
+.star-rating__label {
+  font-size: 12px;
+  color: var(--c-ink-soft);
+  margin-left: var(--s-2);
+  font-weight: 600;
+}
+
+.star-rating__first {
+  font-size: 13px;
+  color: var(--c-primary);
+  font-weight: 600;
+  margin-left: var(--s-2);
+  font-style: italic;
+}
+
+.star-rating__loading,
+.star-rating__submitting {
+  font-size: 13px;
+  color: var(--c-ink-soft);
+  margin: 0;
+}
+
+.star-rating__error {
+  font-size: 13px;
+  color: var(--c-danger);
+  margin: var(--s-1) 0 0;
+  font-weight: 600;
+}
+
+.star-rating-wrapper {
+  display: inline-flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+
+/* Route builder selection sheet — site label with name + rating stars */
+.route-builder__site-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.route-builder__site-name {
+  font-weight: 500;
+}
+
+/* Rating badge in selection sheet */
+.rating-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.rating-badge__stars {
+  color: #e6a817;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+
+.rating-badge__count {
+  font-size: 11px;
+  color: var(--c-ink-soft);
+}
+
+/* ============================================================ ESER DETAYI   */
 .site-hero {
   position: relative;
   margin: calc(-1 * var(--s-4)) calc(-1 * var(--s-4)) 0;

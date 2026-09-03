@@ -9,6 +9,8 @@ vi.mock('@/lib/db/prisma', () => ({
     routeTemplate: { findFirst: vi.fn(), findMany: vi.fn() },
     place: { findFirst: vi.fn(), findMany: vi.fn() },
     photoPoint: { findMany: vi.fn() },
+    // Rate/Rating system: getSiteRatingStats → aggregate + findUnique
+    siteRating: { aggregate: vi.fn(), findUnique: vi.fn(), groupBy: vi.fn() },
   },
 }));
 
@@ -17,6 +19,8 @@ import SiteDetailPage, { generateMetadata } from '@/app/[city]/eser/[slug]/page'
 
 const cityFindFirst = vi.mocked(prisma.city.findFirst);
 const siteFindFirst = vi.mocked(prisma.site.findFirst);
+const siteRatingAggregate = vi.mocked(prisma.siteRating.aggregate);
+const siteRatingFindUnique = vi.mocked(prisma.siteRating.findUnique);
 
 /**
  * /{city}/eser/{slug} eser detay — spec §9.2, §13.2, §13.3, §13.6, §13.7, §21.4.
@@ -117,6 +121,8 @@ describe('/{city}/eser/{slug} — pozitif (spec §9.2, §13.6)', () => {
     vi.stubEnv('NEXT_PUBLIC_CDN_BASE_URL', 'https://cdn.iznik.example');
     cityFindFirst.mockResolvedValue(PUBLISHED_CITY as never);
     siteFindFirst.mockResolvedValue(PUBLISHED_SITE as never);
+    siteRatingAggregate.mockResolvedValue({ _avg: { score: null }, _count: 0 } as never);
+    siteRatingFindUnique.mockResolvedValue(null as never);
   });
   afterEach(() => vi.unstubAllEnvs());
 

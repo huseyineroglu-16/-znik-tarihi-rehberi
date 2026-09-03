@@ -11,6 +11,8 @@ vi.mock('@/lib/db/prisma', () => ({
     photoPoint: { findMany: vi.fn() },
     // Faz 6: harita yuvası (getCityMapData) mapModel3D sorgular
     mapModel3D: { findMany: vi.fn() },
+    // Rate/Rating system: getSiteRatingStatsBatch → groupBy
+    siteRating: { groupBy: vi.fn(), aggregate: vi.fn(), findUnique: vi.fn() },
   },
 }));
 
@@ -32,6 +34,7 @@ const cityFindFirst = vi.mocked(prisma.city.findFirst);
 const routeFindFirst = vi.mocked(prisma.routeTemplate.findFirst);
 const routeFindMany = vi.mocked(prisma.routeTemplate.findMany);
 const siteFindMany = vi.mocked(prisma.site.findMany);
+const siteRatingGroupBy = vi.mocked(prisma.siteRating.groupBy);
 
 /**
  * /{city}/rota, /{city}/rota/{slug}, /{city}/rota/olustur — spec §9.2, §13.1,
@@ -239,8 +242,12 @@ describe('/{city}/rota/olustur — rota oluşturma (T8: seçim → RouteNavigato
     vi.unstubAllEnvs();
     vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://iznik.example');
     cityFindFirst.mockResolvedValue(PUBLISHED_CITY as never);
+    // site.findMany is called by listPublishedSites (with SITE_LIST_SELECT
+    // which now includes id) AND by getSiteRatingStatsBatch (defense-in-depth
+    // published filter). Mock data must include id for rating lookup.
     siteFindMany.mockResolvedValue([
       {
+        id: 'site-1',
         slug: 'yesil-cami',
         name: { tr: 'Yeşil Cami', en: 'Green Mosque' },
         category: 'cami',
@@ -252,6 +259,8 @@ describe('/{city}/rota/olustur — rota oluşturma (T8: seçim → RouteNavigato
         coverImage: null,
       },
     ] as never);
+    // Default: no ratings
+    siteRatingGroupBy.mockResolvedValue([] as never);
   });
   afterEach(() => vi.unstubAllEnvs());
 
@@ -264,6 +273,23 @@ describe('/{city}/rota/olustur — rota oluşturma (T8: seçim → RouteNavigato
     // Yalnız published eserler sorgulandı
     const where = (siteFindMany.mock.calls[0]![0] as { where: unknown }).where as Record<string, unknown>;
     expect(where['published']).toBe(true);
+    // No ratings yet → fallback ☆☆☆☆☆ (0)
+    expect(html).toContain('☆☆☆☆☆');
+    expect(html).toContain('(0)');
+  });
+
+  it('yıldız puanları seçim listesinde gösterilir (ratingAverage/ratingCount)', async () => {
+    // Override the default empty ratings: site-1 has 4.2 avg from 15 votes
+    siteRatingGroupBy.mockResolvedValue([
+      { siteId: 'site-1', _avg: { score: 4.2 }, _count: 15 },
+    ] as never);
+    const html = await render(RouteCreatePage(pageProps({ city: 'iznik' })));
+    // Should show 4 filled + 1 empty star: ★★★★☆ (15)
+    expect(html).toContain('★★★★');
+    expect(html).toContain('☆');
+    expect(html).toContain('(15)');
+    // rating-badge CSS class should be present
+    expect(html).toContain('rating-badge');
   });
 
   it('seçim ekranı: full-viewport harita + sheet; GPS ipucu + Mapbox gizlilik notu (default provider)', async () => {

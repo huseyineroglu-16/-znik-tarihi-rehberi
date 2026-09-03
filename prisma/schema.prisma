@@ -161,6 +161,7 @@ model Site {
   updatedAt        DateTime @updatedAt
 
   models             SiteModel[]
+  ratings            SiteRating[]
   audios             Audio[]
   mapModels          MapModel3D[]
   stops              RouteStop[]
@@ -169,6 +170,22 @@ model Site {
 
   @@unique([cityId, slug])
   @@index([cityId, published])
+}
+
+// §[NEW] — Star rating for sites (anonymous user votes 1-5)
+model SiteRating {
+  id          String   @id @default(cuid())
+  siteId      String
+  site        Site     @relation(fields: [siteId], references: [id])
+  anonymousId String   // UUID
+  score       Int      // 1-5 (CHECK constraint in migration SQL)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([siteId, anonymousId])
+  @@index([siteId])
+  @@index([anonymousId])
+  @@map("site_ratings")
 }
 
 // §7.5 — GLB/GLTF; publish için malwareScanStatus=CLEAN zorunlu

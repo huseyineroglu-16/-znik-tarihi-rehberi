@@ -81,6 +81,9 @@ export interface RouteBuilderSite {
    */
   lat?: number;
   lng?: number;
+  /** Rating stats for display in the selection sheet. Always populated by route builder page. */
+  ratingAverage?: number | null;
+  ratingCount?: number;
 }
 
 /** Yayınlanmış eser koordinatını doğrular; geçersizse null (fail-closed). */
@@ -363,6 +366,39 @@ export function RouteBuilderClient({
   const [transport, setTransport] = useState<TransportOption>('walking');
   const [session, setSession] = useState<NavigatorSession | null>(null);
   const [locating, setLocating] = useState(false);
+  // Client-side rating fetch (server component'dan bağımsız)
+  const [ratingMap, setRatingMap] = useState<Map<string, { average: number | null; count: number }>>(new Map());
+
+  useEffect(() => {
+    if (sites.length === 0) return;
+    const slugs = sites.map((s) => s.slug).join(',');
+    fetch(`/api/ratings/batch?citySlug=${encodeURIComponent(citySlug)}&slugs=${encodeURIComponent(slugs)}`)
+      .then((r) => r.json())
+      .then((data: { ratings: Record<string, { average: number | null; count: number }> }) => {
+        const m = new Map<string, { average: number | null; count: number }>();
+        for (const [slug, rating] of Object.entries(data.ratings)) {
+          m.set(slug, rating);
+        }
+        setRatingMap(m);
+      })
+      .catch(() => {
+        // Sessiz hata — yıldız gösterilmezse sorun yok
+      });
+  }, [sites, citySlug]);
+
+  /** Seçim listesinde yıldız gösterimi için enriched sites */
+  const sitesWithRatings = useMemo(
+    () =>
+      sites.map((site) => {
+        const rating = ratingMap.get(site.slug);
+        return {
+          ...site,
+          ratingAverage: rating?.average ?? null,
+          ratingCount: rating?.count ?? 0,
+        };
+      }),
+    [sites, ratingMap],
+  );
 
   /** Gönderilebilir duraklar: seçili + geçerli koordinatlı (fail-closed). */
   const validStops = useMemo(
@@ -431,7 +467,7 @@ export function RouteBuilderClient({
 
   const commonSheetProps = {
     lang,
-    sites,
+    sites: sitesWithRatings,
     selected,
     transport,
     locating,

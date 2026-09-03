@@ -58,6 +58,20 @@ export function validateEnumValue<T extends string>(
   return value as T;
 }
 
+// ─────────────────────────── Star Rating ───────────────────────────
+
+/**
+ * Star rating score validation: must be integer 1–5.
+ */
+export function validateRatingScore(value: unknown, field = 'score'): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 5) {
+    throw new ApiError('VALIDATION_ERROR', 'Geçersiz istek parametreleri.', {
+      details: { fields: [{ field, reason: '1..5 aralığında tam sayı olmalı' }] },
+    });
+  }
+  return value;
+}
+
 // ─────────────────────────── Sayısal ───────────────────────────
 
 function toFiniteNumber(value: unknown, field: string): number {

@@ -68,15 +68,12 @@ export default async function RouteCreatePage({
 
   const [sites, mapData] = await Promise.all([
     listPublishedSites(cityRecord.id),
-    // Şehir markerları (published-only) — seçim/önizleme haritası paritesi
     getCityMapData(cityRecord.slug, lang),
   ]);
+
   const builderSites: RouteBuilderSite[] = sites.map((site) => ({
     slug: site.slug,
     name: resolveTranslation(site.name, lang) || site.slug,
-    // Koordinatlar published server sorgusundan olduğu gibi aktarılır
-    // (public içerik); doğrulama/uydurma YOK — server validasyonu
-    // optimize API'sinde otoritedir.
     lat: site.lat,
     lng: site.lng,
   }));

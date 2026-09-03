@@ -11,6 +11,8 @@ vi.mock('@/lib/db/prisma', () => ({
     photoPoint: { findMany: vi.fn() },
     // Faz 6: harita yuvası (getCityMapData) mapModel3D sorgular
     mapModel3D: { findMany: vi.fn() },
+    // Rate/Rating system: getSiteRatingStatsBatch → groupBy
+    siteRating: { groupBy: vi.fn(), aggregate: vi.fn(), findUnique: vi.fn() },
   },
 }));
 
@@ -21,6 +23,7 @@ const cityFindFirst = vi.mocked(prisma.city.findFirst);
 const siteFindMany = vi.mocked(prisma.site.findMany);
 const routeFindMany = vi.mocked(prisma.routeTemplate.findMany);
 const photoPointFindMany = vi.mocked(prisma.photoPoint.findMany);
+const siteRatingGroupBy = vi.mocked(prisma.siteRating.groupBy);
 
 /**
  * /{city} şehir ana sayfası — spec §9.2, §13.1, §13.3, §13.7, §21.3.
@@ -110,6 +113,7 @@ describe('/{city} şehir ana sayfası — pozitif (spec §9.2, §13.1)', () => {
     siteFindMany.mockResolvedValue([FEATURED_SITE] as never);
     routeFindMany.mockResolvedValue([ROUTE] as never);
     photoPointFindMany.mockResolvedValue([PHOTO_POINT] as never);
+    siteRatingGroupBy.mockResolvedValue([] as never);
   });
   afterEach(() => vi.unstubAllEnvs());
 

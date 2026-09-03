@@ -21,7 +21,8 @@ export type RateLimitKeyName =
   | 'routeOptimize'
   | 'adminUpload'
   | 'adminMutation'
-  | 'adminRead';
+  | 'adminRead'
+  | 'publicVote';
 
 export interface RateLimitRule {
   /** Kural adı — log/audit bağlamı. */
@@ -75,6 +76,8 @@ const BASE_RULES: Record<RateLimitKeyName, BaseRule> = {
   // limit yalnızızdırmayı/istismarı önler (§8.5). Mutasyondan geniş — okuma
   // ucuzdur; blok audit'i kapalı (auth katmanı zaten fail-closed).
   adminRead: { limit: 120, windowMs: 60_000, envOverride: 'RATE_LIMIT_ADMIN_READ_PER_MIN' },
+  // Public vote (star rating): IP + anonymousId bazlı, 10/dk (§8.5)
+  publicVote: { limit: 10, windowMs: 60_000, envOverride: 'RATE_LIMIT_PUBLIC_VOTE_PER_MIN' },
 };
 
 function parsePositiveInt(raw: string | undefined): number | null {
@@ -133,5 +136,13 @@ export function getRateLimitRule(name: RateLimitKeyName): RateLimitRule {
       // kapalı: auth katmanı fail-closed (401/403); okuma uçları mutasyon
       // audit'i yazmaz.
       return { name, limit, windowMs: base.windowMs, keyBy: ['ip'], auditBlock: false };
+    case 'publicVote':
+      return {
+        name,
+        limit,
+        windowMs: base.windowMs,
+        keyBy: ['ip', 'anonymousId'],
+        auditBlock: false,
+      };
   }
 }
