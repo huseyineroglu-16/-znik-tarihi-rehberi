@@ -16,9 +16,13 @@ vi.mock('@/lib/db/prisma', () => ({
   },
 }));
 
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
-}));
+vi.mock('next/navigation', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('next/navigation')>();
+  return {
+    ...actual,
+    useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  };
+});
 
 import { prisma } from '@/lib/db/prisma';
 import RoutesPage, {

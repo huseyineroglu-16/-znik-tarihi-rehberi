@@ -51,12 +51,12 @@ export const GET = withApiHandler(
     }
 
     const siteIds = siteRows.map((s) => s.id);
-    const rows = (await prisma.siteRating.groupBy({
+    const rows = await prisma.siteRating.groupBy({
       by: ['siteId'],
       where: { siteId: { in: siteIds } },
       _avg: { score: true },
       _count: true,
-    })) as Array<{ siteId: string; _avg?: { score: number | null }; _count: number }>;
+    });
 
     // Prototip anahtarı çakışmasına kapalı map (yalnızca published site'lar döner).
     const idToSlug = new Map(siteRows.map((s) => [s.id, s.slug]));

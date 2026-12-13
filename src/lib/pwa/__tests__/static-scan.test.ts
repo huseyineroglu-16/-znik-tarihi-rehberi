@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -44,7 +44,7 @@ function stripComments(source: string): string {
 const allFiles = walk(ROOT).filter((file) => !file.includes('__tests__'));
 
 function rel(file: string): string {
-  return file.replace(ROOT + '/', '');
+  return relative(ROOT, file).replace(/\\/g, '/');
 }
 
 describe('statik tarama: provider soyutlaması ihlalleri (spec §15.4)', () => {
@@ -174,7 +174,7 @@ describe('statik tarama: provider soyutlaması ihlalleri (spec §15.4)', () => {
     for (const file of allFiles) {
       const r = rel(file);
       const code = stripComments(readFileSync(file, 'utf8'));
-      if (/['"]http:\/\/(?!localhost)/.test(code)) {
+      if (/['"]http:\/\/(?!localhost|www\.w3\.org\/2000\/svg)/.test(code)) {
         violations.push(`${r} (http:// dış URL)`);
       }
       if (/\beval\s*\(|new\s+Function\s*\(/.test(code)) {

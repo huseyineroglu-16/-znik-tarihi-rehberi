@@ -76,6 +76,8 @@ export default async function RouteCreatePage({
     name: resolveTranslation(site.name, lang) || site.slug,
     lat: site.lat,
     lng: site.lng,
+    ratingAverage: site.ratingAverage,
+    ratingCount: site.ratingCount,
   }));
 
   return (

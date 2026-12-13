@@ -421,8 +421,8 @@ export function RouteBuilderClient({
         const rating = ratingMap.get(site.slug);
         return {
           ...site,
-          ratingAverage: rating?.average ?? null,
-          ratingCount: rating?.count ?? 0,
+          ratingAverage: rating ? rating.average : (site.ratingAverage ?? null),
+          ratingCount: rating ? rating.count : (site.ratingCount ?? 0),
         };
       }),
     [sites, ratingMap],
