@@ -160,14 +160,15 @@ describe('POST /api/admin/auth/login (spec §6.2, §17.1)', () => {
     );
   });
 
-  it('MFA gerekli, kod yok → 401 MFA_REQUIRED, oturum AÇILMAZ', async () => {
+  it('MFA gerekli, kod yok → 401 MFA_REQUIRED, otpauthUrl sızmaz, oturum AÇILMAZ', async () => {
     userFindUnique.mockResolvedValue(await mfaUser() as never);
 
     const response = await makeRequest2({ email: 'admin@iznik.test', password: PASSWORD });
 
     expect(response.status).toBe(401);
-    const body = (await response.json()) as { error: { code: string } };
+    const body = (await response.json()) as { error: { code: string }; otpauthUrl?: string };
     expect(body.error.code).toBe('MFA_REQUIRED');
+    expect(body.otpauthUrl).toBeUndefined();
     expect(sessionCreate).not.toHaveBeenCalled();
   });
 

@@ -1,1 +1,0 @@
-{"nodes": [{"id": "opencode_agents_qa_tester", "label": "qa_tester", "file_type": "code", "source_file": ".opencode/agents/qa-tester.md", "rationale": "Specialist for positive and negative acceptance testing.", "verification": "unverified"}], "edges": [], "hyperedges": []}

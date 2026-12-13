@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/db/prisma';
+import { publishedSitesWhere } from '@/lib/db/published';
 
 export interface SiteRatingStats {
   average: number | null;
@@ -14,9 +15,9 @@ export async function getSiteRatingStats(
   siteId: string,
   anonymousId?: string,
 ): Promise<SiteRatingStats | null> {
-  // Verify site is published (fail-closed)
+  // Verify site and parent city are published (canonical fail-closed guard)
   const site = await prisma.site.findFirst({
-    where: { id: siteId, published: true, deletedAt: null },
+    where: publishedSitesWhere(undefined, { id: siteId }),
     select: { id: true },
   });
   if (!site) return null;

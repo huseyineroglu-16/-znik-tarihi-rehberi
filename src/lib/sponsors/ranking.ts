@@ -267,6 +267,19 @@ function parseTimeRange(raw: string): [number, number] | null {
   return [start, end];
 }
 
+function extractDayRanges(hours: Record<string, unknown>, targetDay: number): string[] {
+  for (const [key, value] of Object.entries(hours)) {
+    if (DAY_ALIASES[key.toLowerCase()] === targetDay) {
+      if (Array.isArray(value)) {
+        return value.filter((v): v is string => typeof v === 'string');
+      }
+      if (typeof value === 'string') return [value];
+      return [];
+    }
+  }
+  return [];
+}
+
 export function isOpenNow(openingHours: unknown, now: Date): boolean {
   if (openingHours === null || typeof openingHours !== 'object' || Array.isArray(openingHours)) {
     return false;
@@ -279,24 +292,8 @@ export function isOpenNow(openingHours: unknown, now: Date): boolean {
   const day = local.getUTCDay();
   const minutes = local.getUTCHours() * 60 + local.getUTCMinutes();
 
-  // Gün anahtarı: kısa/uzun/büyük-küçük harf farkı yok sayılır (alias map).
-  let dayValue: unknown;
-  for (const [key, value] of Object.entries(hours)) {
-    if (DAY_ALIASES[key.toLowerCase()] === day) {
-      dayValue = value;
-      break;
-    }
-  }
-  if (dayValue === undefined || dayValue === null) return false;
-
-  const ranges: string[] = Array.isArray(dayValue)
-    ? dayValue.filter((v): v is string => typeof v === 'string')
-    : typeof dayValue === 'string'
-      ? [dayValue]
-      : [];
-  if (ranges.length === 0) return false;
-
-  for (const range of ranges) {
+  // Bugünün aralıkları
+  for (const range of extractDayRanges(hours, day)) {
     const parsed = parseTimeRange(range);
     if (parsed === null) continue;
     const [start, end] = parsed;
@@ -307,6 +304,18 @@ export function isOpenNow(openingHours: unknown, now: Date): boolean {
       if (minutes >= start) return true;
     }
   }
+
+  // Önceki günün gece yarısını aşan (overnight) aralıkları (örn. Cuma 18:00-02:00 → Cmt 00:30)
+  const prevDay = (day + 6) % 7;
+  for (const range of extractDayRanges(hours, prevDay)) {
+    const parsed = parseTimeRange(range);
+    if (parsed === null) continue;
+    const [start, end] = parsed;
+    if (end < start && minutes < end) {
+      return true;
+    }
+  }
+
   return false;
 }
 
@@ -370,6 +379,7 @@ export function findBoostEligibleSponsorship(
   now: Date,
   lang: LanguageCode,
 ): { sponsorship: RankingSponsorship; boost: number; label: string } | null {
+  let best: { sponsorship: RankingSponsorship; boost: number; label: string } | null = null;
   for (const sponsorship of place.sponsorships) {
     if (!sponsorship.active) continue;
     if (now.getTime() < sponsorship.startDate.getTime()) continue;
@@ -377,13 +387,19 @@ export function findBoostEligibleSponsorship(
     if (distanceMeters > sponsorship.radiusMeters) continue; // §21.7: radius dışı → boost YOK
     const label = resolveTranslation(sponsorship.label, lang);
     if (label.length === 0) continue; // etiket çözümlenemiyor → sponsor gösterme
-    return {
-      sponsorship,
-      boost: computeSponsorBoost(sponsorship.priority),
-      label,
-    };
+    const boost = computeSponsorBoost(sponsorship.priority);
+    if (
+      best === null ||
+      boost > best.boost ||
+      (boost === best.boost && sponsorship.priority > best.sponsorship.priority) ||
+      (boost === best.boost &&
+        sponsorship.priority === best.sponsorship.priority &&
+        sponsorship.id < best.sponsorship.id)
+    ) {
+      best = { sponsorship, boost, label };
+    }
   }
-  return null;
+  return best;
 }
 
 /** §12.7: boost = baseSponsorBoost + priority * sponsorPriorityWeight (üst sınırlı). */
@@ -617,6 +633,7 @@ export async function getNearbyRecommendations(
       parking: true,
       sponsorships: {
         where: { active: true },
+        orderBy: [{ priority: 'desc' }, { id: 'asc' }],
         select: {
           id: true,
           label: true,

@@ -146,9 +146,9 @@ export async function processUpload(input: ProcessUploadInput): Promise<ProcessU
     return { ok: false, stage: 'sanitize', error: apiError };
   }
 
-  // ---- 3) Checksum (temizlenmiş içerik üzerinden) ----
+  // ---- 3) Checksum (temizlenmiş içerik üzerinden; byteOffset/byteLength korunur) ----
   // Use the canonical checksum implementation shared with public viewers.
-  const checksum = await sha256Hex(sanitizedData.buffer);
+  const checksum = await sha256Hex(sanitizedData);
 
   // ---- 4) Karantina yazımı ----
   const storage = getUploadStorage();

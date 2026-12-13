@@ -134,6 +134,28 @@ export async function requireCityAccess(
   return access !== null;
 }
 
+/**
+ * İki aşamalı yetkilendirme (Faz 2): DB okuması ÖNCESİ Faz 1 `requireRole`
+ * çağrıldıktan sonra yüklenen kaydın `cityId` erişimini denetler; yetkisizse
+ * aynı `failed_authorization` audit olayını yazar (404 existence oracle önlenir).
+ */
+export async function requireSessionCityAccess(
+  request: AuthorizedRequestLike,
+  session: ValidSession,
+  cityId: string,
+): Promise<RequireRoleResult> {
+  const hasAccess = await requireCityAccess(
+    session.adminUserId,
+    session.user.role,
+    cityId,
+  );
+  if (!hasAccess) {
+    await auditAuthorizationFailure(request, session, 'FORBIDDEN_CITY');
+    return { ok: false, status: 403, code: 'FORBIDDEN_CITY' };
+  }
+  return { ok: true, session };
+}
+
 /** requireRole hata sonucunu tutarlı API hata formatına çevirir (spec §8.2). */
 export function requireRoleErrorResponse(result: Extract<RequireRoleResult, { ok: false }>): {
   status: number;

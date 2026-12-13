@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/db/prisma';
 import {
   publishedAudiosWhere,
+  publishedCityWhere,
   publishedMapModelsWhere,
   publishedSiteModelsWhere,
 } from '@/lib/db/published';
@@ -37,7 +38,10 @@ export async function hasPublishedPublicMediaKey(key: string): Promise<boolean> 
       select: { id: true },
     }),
     prisma.siteCategory.findFirst({
-      where: { OR: urls.map((url) => ({ customIconUrl: url })) },
+      where: {
+        city: publishedCityWhere(),
+        OR: urls.map((url) => ({ customIconUrl: url })),
+      },
       select: { id: true },
     }),
   ]);

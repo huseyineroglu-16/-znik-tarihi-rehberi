@@ -1,10 +1,18 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/prisma';
-import { requireRole, requireRoleErrorResponse } from '@/lib/auth/requireRole';
+import {
+  requireRole,
+  requireRoleErrorResponse,
+  requireSessionCityAccess,
+} from '@/lib/auth/requireRole';
 import { writeAuditLog } from '@/lib/audit/writeAuditLog';
 import { AUDIT_ACTIONS } from '@/lib/audit/events';
 import { ApiError } from '@/lib/api-security/safeError';
-import { rejectUnknownFields, validateDbId } from '@/lib/api-security/validate';
+import {
+  rejectUnknownFields,
+  validateDbId,
+  validatePagination,
+} from '@/lib/api-security/validate';
 import { withApiHandler } from '@/lib/api-security/withApiHandler';
 import { MAX_RADIUS_METERS, SPONSORSHIP_PRIORITY_MAX } from '@/lib/sponsors/ranking';
 import {
@@ -15,7 +23,7 @@ import {
   requireTranslations,
   sanitizeTranslations,
 } from '../../../__shared__/json-fields';
-import { PLACE_WRITE_ROLES } from '../../../__shared__/roles';
+import { PLACE_READ_ROLES, PLACE_WRITE_ROLES } from '../../../__shared__/roles';
 
 /**
  * POST /api/admin/places/{id}/sponsorships (spec §8.4, §5.4 "Mekanlar &
@@ -42,16 +50,82 @@ const ALLOWED_FIELDS = [
   'label',
 ] as const;
 
+export const GET = withApiHandler<{ id: string }>(
+  { rateLimit: 'adminMutation', methods: ['GET'] },
+  async ({ request, params, searchParams }) => {
+    const auth = await requireRole(request, PLACE_READ_ROLES);
+    if (!auth.ok) {
+      const error = requireRoleErrorResponse(auth);
+      return NextResponse.json(error.body, { status: error.status });
+    }
+
+    const placeId = validateDbId(params.id, 'id');
+    const pagination = validatePagination(searchParams);
+
+    const place = await prisma.place.findUnique({
+      where: { id: placeId },
+      select: { id: true, cityId: true, deletedAt: true },
+    });
+    if (!place || place.deletedAt !== null) {
+      throw new ApiError('NOT_FOUND', 'Mekan bulunamadı.');
+    }
+
+    const cityAuth = await requireSessionCityAccess(request, auth.session, place.cityId);
+    if (!cityAuth.ok) {
+      const error = requireRoleErrorResponse(cityAuth);
+      return NextResponse.json(error.body, { status: error.status });
+    }
+
+    const where = { placeId: place.id };
+    const [items, total] = await Promise.all([
+      prisma.sponsorship.findMany({
+        where,
+        orderBy: [{ active: 'desc' }, { startDate: 'desc' }],
+        skip: (pagination.page - 1) * pagination.pageSize,
+        take: pagination.pageSize,
+        select: {
+          id: true,
+          placeId: true,
+          campaign: true,
+          active: true,
+          startDate: true,
+          endDate: true,
+          priority: true,
+          radiusMeters: true,
+          label: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      }),
+      prisma.sponsorship.count({ where }),
+    ]);
+
+    return NextResponse.json({
+      items,
+      pagination: {
+        page: pagination.page,
+        pageSize: pagination.pageSize,
+        total,
+        totalPages: Math.ceil(total / pagination.pageSize),
+      },
+    });
+  },
+);
+
 export const POST = withApiHandler<{ id: string }>(
   { rateLimit: 'adminMutation', methods: ['POST'] },
   async ({ request, params, body, requestContext }) => {
+    const auth = await requireRole(request, PLACE_WRITE_ROLES, { mutation: true });
+    if (!auth.ok) {
+      const error = requireRoleErrorResponse(auth);
+      return NextResponse.json(error.body, { status: error.status });
+    }
+
     const placeId = validateDbId(params.id, 'id');
     if (!body) throw new ApiError('BAD_REQUEST', 'Geçersiz istek gövdesi.');
     rejectUnknownFields(body, ALLOWED_FIELDS);
 
     // ---- Mekan yükleme (cityAccess mekanın şehri üzerinden) ----
-    // F-1: soft-delete edilmiş mekana sponsorluk EKLENEMEZ (§7.8 deletedAt;
-    // varlık sızdırmaz 404 — var olmayan mekandan ayırt edilmez).
     const place = await prisma.place.findUnique({
       where: { id: placeId },
       select: { id: true, cityId: true, slug: true, deletedAt: true },
@@ -60,12 +134,9 @@ export const POST = withApiHandler<{ id: string }>(
       throw new ApiError('NOT_FOUND', 'Mekan bulunamadı.');
     }
 
-    const auth = await requireRole(request, PLACE_WRITE_ROLES, {
-      mutation: true,
-      cityId: place.cityId,
-    });
-    if (!auth.ok) {
-      const error = requireRoleErrorResponse(auth);
+    const cityAuth = await requireSessionCityAccess(request, auth.session, place.cityId);
+    if (!cityAuth.ok) {
+      const error = requireRoleErrorResponse(cityAuth);
       return NextResponse.json(error.body, { status: error.status });
     }
 
@@ -89,22 +160,24 @@ export const POST = withApiHandler<{ id: string }>(
       max: MAX_RADIUS_METERS,
     }) ?? 800;
 
-    // ---- Aktif sponsorluk çakışma kontrolü (§5.4) ----
-    const overlapping = await prisma.sponsorship.findFirst({
-      where: {
-        placeId: place.id,
-        active: true,
-        startDate: { lte: endDate },
-        endDate: { gte: startDate },
-      },
-      select: { id: true },
-    });
-    if (overlapping) {
-      throw new ApiError(
-        'VALIDATION_ERROR',
-        'Bu mekanda tarih aralığı çakışan aktif sponsorluk var.',
-        { status: 409 },
-      );
+    // ---- Aktif sponsorluk çakışma kontrolü (§5.4 — yalnız aktif sponsorluklar için) ----
+    if (active) {
+      const overlapping = await prisma.sponsorship.findFirst({
+        where: {
+          placeId: place.id,
+          active: true,
+          startDate: { lte: endDate },
+          endDate: { gte: startDate },
+        },
+        select: { id: true },
+      });
+      if (overlapping) {
+        throw new ApiError(
+          'VALIDATION_ERROR',
+          'Bu mekanda tarih aralığı çakışan aktif sponsorluk var.',
+          { status: 409 },
+        );
+      }
     }
 
     // ---- Kayıt ----

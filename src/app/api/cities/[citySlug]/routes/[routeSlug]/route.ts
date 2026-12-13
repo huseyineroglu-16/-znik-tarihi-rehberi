@@ -5,9 +5,10 @@ import {
   validateRouteSlug,
 } from '@/lib/api-security/validate';
 import { withApiHandler } from '@/lib/api-security/withApiHandler';
-import { findPublishedCityBySlug } from '@/lib/api/public-queries';
-import { publishedRoutesWhere } from '@/lib/db/published';
-import { prisma } from '@/lib/db/prisma';
+import {
+  findPublishedCityBySlug,
+  findPublishedRouteBySlug,
+} from '@/lib/api/public-queries';
 import { resolveTranslation } from '@/lib/i18n/translations';
 import { DEFAULT_LANGUAGE } from '@/lib/i18n/languages';
 import type { LanguageCode } from '@/lib/providers/types';
@@ -34,31 +35,7 @@ export const GET = withApiHandler<{ citySlug: string; routeSlug: string }>(
       throw new ApiError('NOT_FOUND', 'Şehir bulunamadı.');
     }
 
-    const route = await prisma.routeTemplate.findFirst({
-      where: publishedRoutesWhere(city.id, { slug: routeSlug }),
-      select: {
-        slug: true,
-        name: true,
-        description: true,
-        theme: true,
-        transport: true,
-        durationMin: true,
-        difficulty: true,
-        accessible: true,
-        featured: true,
-        geometry: true,
-        stops: {
-          orderBy: { order: 'asc' },
-          select: {
-            order: true,
-            visitTimeMin: true,
-            note: true,
-            site: { select: { slug: true, name: true, lat: true, lng: true } },
-            place: { select: { slug: true, name: true, lat: true, lng: true } },
-          },
-        },
-      },
-    });
+    const route = await findPublishedRouteBySlug(city.id, routeSlug);
 
     if (!route) {
       throw new ApiError('NOT_FOUND', 'Rota bulunamadı.');
@@ -99,6 +76,15 @@ export const GET = withApiHandler<{ citySlug: string; routeSlug: string }>(
                   name: resolveTranslation(stop.place.name, lang),
                   lat: stop.place.lat,
                   lng: stop.place.lng,
+                },
+              }
+            : {}),
+          ...(stop.photoPoint
+            ? {
+                photoPoint: {
+                  name: resolveTranslation(stop.photoPoint.name, lang),
+                  lat: stop.photoPoint.lat,
+                  lng: stop.photoPoint.lng,
                 },
               }
             : {}),

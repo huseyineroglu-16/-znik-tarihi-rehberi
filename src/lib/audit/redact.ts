@@ -27,6 +27,8 @@ const SENSITIVE_KEY_PATTERNS: readonly RegExp[] = [
   /credential/i,
   /api[-_]?key/i,
   /private[-_]?key/i,
+  /otpauth/i,
+  /totp/i,
 ];
 
 /** Boyut sınırları — özet amaçlı; tam payload kopyası YASAK. */

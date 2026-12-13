@@ -23,6 +23,21 @@ const STYLE_CYCLE: readonly MapStyleId[] = ['standard', 'satellite', 'night'];
 
 let currentStyle: MapStyleId = 'standard';
 let setStyleAction: StyleSetter | null = null;
+const styleListeners = new Set<() => void>();
+
+function notifyStyleListeners(): void {
+  for (const listener of styleListeners) {
+    listener();
+  }
+}
+
+/** React useSyncExternalStore aboneliği için stil değişikliği dinleyicisi. */
+export function subscribeStyle(listener: () => void): () => void {
+  styleListeners.add(listener);
+  return () => {
+    styleListeners.delete(listener);
+  };
+}
 
 /**
  * MapView mount olduğunda handle.setStyle fonksiyonunu kaydeder.
@@ -45,6 +60,7 @@ export function cycleStyle(): MapStyleId {
   const idx = STYLE_CYCLE.indexOf(currentStyle);
   currentStyle = STYLE_CYCLE[(idx + 1) % STYLE_CYCLE.length]!;
   setStyleAction?.(currentStyle);
+  notifyStyleListeners();
   return currentStyle;
 }
 
@@ -56,4 +72,5 @@ export function setStyle(styleId: MapStyleId): void {
   if (!STYLE_CYCLE.includes(styleId)) return;
   currentStyle = styleId;
   setStyleAction?.(styleId);
+  notifyStyleListeners();
 }

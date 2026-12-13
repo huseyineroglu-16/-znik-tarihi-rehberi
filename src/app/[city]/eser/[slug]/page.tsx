@@ -50,9 +50,10 @@ interface ResolvedSitePage {
 async function resolveSite(
   cityParam: string,
   slugParam: string,
+  searchParams?: Record<string, string | string[] | undefined>,
 ): Promise<ResolvedSitePage | null> {
   if (!isValidCitySlug(cityParam) || !isValidSlugFormat(slugParam)) return null;
-  const ctx = await resolveCityPageContext(cityParam);
+  const ctx = await resolveCityPageContext(cityParam, searchParams);
   if (!ctx) return null;
   const site = await findPublishedSiteBySlug(ctx.city.id, slugParam);
   if (!site) return null;
@@ -89,7 +90,7 @@ export async function generateMetadata({
 
 export default async function SiteDetailPage({ params, searchParams }: PageProps) {
   const { city, slug } = await params;
-  const resolved = await resolveSite(city, slug);
+  const resolved = await resolveSite(city, slug, await searchParams);
   if (!resolved) notFound();
   const { city: cityRecord, lang, defaultLang } = resolved;
   const site = resolved.site;

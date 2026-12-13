@@ -328,7 +328,7 @@ export function createMapboxMapProvider(): MapProvider {
 
       const markers = new Map<string, MarkerEntry>();
       const models = new Map<string, ModelEntry>();
-      const routeIds = new Set<string>();
+      const routes = new Map<string, RouteLineData>();
       let userLocationMarker: mapboxgl.Marker | null = null;
       let userLocationElement: HTMLElement | null = null;
       let userLocationHeadingElement: HTMLElement | null = null;
@@ -462,6 +462,54 @@ export function createMapboxMapProvider(): MapProvider {
       });
       assertAlive();
 
+      function applyRouteToMap(line: RouteLineData): void {
+        const role: RouteLineRole = line.role === 'traveled' ? 'traveled' : 'active';
+        const paint = ROUTE_LINE_PAINT[role];
+        map.addSource(routeSourceId(line.id), {
+          type: 'geojson',
+          // GeoJSON koordinat sırası [lng, lat] — kontrat LatLng'ten
+          // dönüşüm adapter sorumluluğunda.
+          data: {
+            type: 'Feature',
+            properties: {},
+            geometry: {
+              type: 'LineString',
+              coordinates: line.points.map((p) => [p.lng, p.lat]),
+            },
+          },
+        });
+        map.addLayer({
+          id: routeLayerId(line.id),
+          type: 'line',
+          source: routeSourceId(line.id),
+          layout: {
+            'line-cap': 'round',
+            'line-join': 'round',
+          },
+          paint: {
+            'line-color': paint.color,
+            'line-width': paint.width,
+            'line-opacity': paint.opacity,
+          },
+        });
+      }
+
+      // map.setStyle() tüm özel GeoJSON source/layer'larını siler; yeni stil
+      // yüklendiğinde etkin rota çizgileri otomatik olarak geri eklenir.
+      map.on('style.load', () => {
+        if (destroyed) return;
+        for (const line of routes.values()) {
+          if (typeof map.getSource === 'function' && map.getSource(routeSourceId(line.id))) {
+            continue;
+          }
+          try {
+            applyRouteToMap(line);
+          } catch {
+            // Stil geçişi sırasında ara hata haritayı düşürmez (fail-safe).
+          }
+        }
+      });
+
       function removeRouteFromMap(id: string): void {
         const layerId = routeLayerId(id);
         const sourceId = routeSourceId(id);
@@ -473,7 +521,7 @@ export function createMapboxMapProvider(): MapProvider {
           if (typeof map.getSource === 'function' && map.getSource(sourceId)) {
             map.removeSource(sourceId);
           }
-          routeIds.delete(id);
+          routes.delete(id);
         }
       }
 
@@ -582,46 +630,18 @@ flyTo(center: LatLng, zoom: number, pitch?: number): void {
             throw new Error('mapbox: invalid route line');
           }
           // Idempotent: aynı id varsa önce kaldır.
-          if (routeIds.has(line.id)) {
+          if (routes.has(line.id)) {
             removeRouteFromMap(line.id);
           }
-          const role: RouteLineRole = line.role === 'traveled' ? 'traveled' : 'active';
-          const paint = ROUTE_LINE_PAINT[role];
-          map.addSource(routeSourceId(line.id), {
-            type: 'geojson',
-            // GeoJSON koordinat sırası [lng, lat] — kontrat LatLng'ten
-            // dönüşüm adapter sorumluluğunda.
-            data: {
-              type: 'Feature',
-              properties: {},
-              geometry: {
-                type: 'LineString',
-                coordinates: line.points.map((p) => [p.lng, p.lat]),
-              },
-            },
-          });
-          map.addLayer({
-            id: routeLayerId(line.id),
-            type: 'line',
-            source: routeSourceId(line.id),
-            layout: {
-              'line-cap': 'round',
-              'line-join': 'round',
-            },
-            paint: {
-              'line-color': paint.color,
-              'line-width': paint.width,
-              'line-opacity': paint.opacity,
-            },
-          });
-          routeIds.add(line.id);
+          applyRouteToMap(line);
+          routes.set(line.id, line);
         },
 
         removeRouteLine(id: string): void {
           assertAlive();
           // Geçersiz pattern'li id addRouteLine'dan asla eklenemez → no-op.
           if (typeof id !== 'string' || !ROUTE_LINE_ID_PATTERN.test(id)) return;
-          if (!routeIds.has(id)) return;
+          if (!routes.has(id)) return;
           removeRouteFromMap(id);
         },
 
@@ -761,7 +781,7 @@ flyTo(center: LatLng, zoom: number, pitch?: number): void {
             entry.marker.remove();
           }
           models.clear();
-          for (const id of [...routeIds]) {
+          for (const id of [...routes.keys()]) {
             removeRouteFromMap(id);
           }
           removeUserLocationMarker();

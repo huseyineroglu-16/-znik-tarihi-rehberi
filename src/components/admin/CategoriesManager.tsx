@@ -36,22 +36,27 @@ const EMPTY_FORM: CategoryFormState = {
   customIconUploadBusy: false,
 };
 
-function buildCategoryPayload(form: CategoryFormState): Record<string, unknown> {
+function buildCategoryPayload(
+  form: CategoryFormState,
+  isEditing: boolean,
+  customIconUrl: string | undefined,
+  customIconChecksum: string | undefined,
+): Record<string, unknown> {
   const namePayload: Record<string, string> = {};
   if (form.name.tr.trim().length > 0) namePayload.tr = form.name.tr;
   if (form.name.en.trim().length > 0) namePayload.en = form.name.en;
-  const hasCustomIcon = !!(form.customIconFile || form.customIconPreview || form.customIconUrl);
+  const hasCustomIcon = !!(customIconUrl || form.customIconFile || form.customIconPreview);
   const icon = hasCustomIcon && (form.icon === '' || !CATEGORY_ICON_IDS.includes(form.icon as MarkerIconId))
     ? 'site'
     : form.icon || 'site';
   return {
-    cityId: form.cityId,
+    ...(!isEditing ? { cityId: form.cityId } : {}),
     slug: form.slug,
     name: Object.keys(namePayload).length > 0 ? namePayload : undefined,
     icon,
-    customIconUrl: hasCustomIcon && form.customIconUrl ? form.customIconUrl : null,
-    ...(form.customIconChecksum !== undefined && hasCustomIcon
-      ? { customIconChecksum: form.customIconChecksum }
+    customIconUrl: customIconUrl ?? null,
+    ...(customIconChecksum !== undefined && hasCustomIcon
+      ? { customIconChecksum }
       : {}),
   };
 }
@@ -124,6 +129,7 @@ export function CategoriesManager({ role, cities }: { role: AdminRole; cities: A
     setBusy(true);
     try {
       let finalCustomIconUrl: string | undefined = form.customIconUrl;
+      let finalCustomIconChecksum: string | undefined = form.customIconChecksum;
       if (form.customIconFile) {
         const formData = new FormData();
         formData.append('file', form.customIconFile);
@@ -136,11 +142,15 @@ export function CategoriesManager({ role, cities }: { role: AdminRole; cities: A
           return;
         }
         finalCustomIconUrl = uploadResult.data?.iconUrl;
-        form.customIconChecksum = uploadResult.data?.iconChecksum;
+        finalCustomIconChecksum = uploadResult.data?.iconChecksum;
       }
 
-      const payload = buildCategoryPayload(form);
-      payload.customIconUrl = finalCustomIconUrl ?? null;
+      const payload = buildCategoryPayload(
+        form,
+        editingId !== null,
+        finalCustomIconUrl,
+        finalCustomIconChecksum,
+      );
 
       const result = editingId
         ? await adminApiFetch<unknown>(ADMIN_API.category(editingId), {

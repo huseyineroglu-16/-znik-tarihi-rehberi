@@ -16,7 +16,10 @@ import {
 } from '@/components/route-builder/RouteBuilderClient';
 import type { NavigatorStop } from '@/components/route-navigator/navigator-core';
 import { RouteBuilderClient } from '@/components/route-builder/RouteBuilderClient';
-import { RouteNavigator } from '@/components/route-navigator/RouteNavigator';
+import {
+  RouteNavigator,
+  type RouteNavigatorMapProps,
+} from '@/components/route-navigator/RouteNavigator';
 import { MapView } from '@/components/map/MapView';
 import { RoutesOverlaySection } from '@/components/routes/RoutesOverlaySection';
 import {
@@ -28,6 +31,20 @@ import { UserRouteList, type SavedUserRoute } from '@/components/routes/UserRout
 import type { PublicRouteListItem } from '@/lib/api/public-queries';
 import { createMapExtrasStore, EMPTY_EXTRAS } from '@/lib/map/extras-store';
 import type { MapExtrasStore } from '@/lib/map/extras-store';
+
+/** Render sırasında senkron external store güncellemesini önlemek için effect köprüsü. */
+function SyncMapExtras({
+  store,
+  mapProps,
+}: {
+  store: MapExtrasStore;
+  mapProps: RouteNavigatorMapProps;
+}) {
+  useEffect(() => {
+    store.setState(mapProps);
+  }, [store, mapProps]);
+  return null;
+}
 
 export interface CityOverlayHostProps {
   readonly citySlug: string;
@@ -253,10 +270,7 @@ export function CityOverlayHost({
           onExit={handleNavExit}
         >
           {store
-            ? (mapProps) => {
-                store.setState(mapProps);
-                return null;
-              }
+            ? (mapProps) => <SyncMapExtras store={store} mapProps={mapProps} />
             : undefined}
         </RouteNavigator>
       ) : null}

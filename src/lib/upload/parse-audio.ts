@@ -278,17 +278,17 @@ export function parseM4a(bytes: Uint8Array): AudioParseResult | null {
   const moovChildren = walkBoxes(bytes, moov.start + 8, moov.start + moov.size);
   if (!moovChildren) return null;
   const mvhd = moovChildren.find((b) => b.type === 'mvhd');
-  if (!mvhd || mvhd.size < 8) return null;
+  if (!mvhd || mvhd.size < 9 || mvhd.start + 9 > bytes.length) return null;
   const r = new Reader(bytes, bytes.length);
   const version = r.u8(mvhd.start + 8);
   let timescale: number;
   let duration: number;
   if (version === 1) {
-    if (mvhd.size < 32) return null;
+    if (mvhd.size < 40 || mvhd.start + 40 > bytes.length) return null;
     timescale = r.u32be(mvhd.start + 28);
     duration = Number(r.view.getBigUint64(mvhd.start + 32, false));
   } else {
-    if (mvhd.size < 24) return null;
+    if (mvhd.size < 28 || mvhd.start + 28 > bytes.length) return null;
     timescale = r.u32be(mvhd.start + 20);
     duration = r.u32be(mvhd.start + 24);
   }
@@ -323,10 +323,12 @@ export function parseAacAdts(bytes: Uint8Array): AudioParseResult | null {
     const sampleRate = AAC_SAMPLE_RATES[samplingIndex]!;
     const frameLength =
       ((b3 & 0x03) << 11) | (b4 << 3) | ((b5 >> 5) & 0x07);
-    if (frameLength < 7) return null;
+    const minHeaderSize = protectionAbsent ? 7 : 9;
+    if (frameLength < minHeaderSize || offset + frameLength > bytes.length) return null;
     durationSec += 1024 / sampleRate;
     frames += 1;
-    offset += frameLength + (protectionAbsent ? 0 : 2);
+    // ISO/IEC 13818-7: aac_frame_length CRC baytlarını (varsa) zaten içerir.
+    offset += frameLength;
     if (frames > 2_000_000) return null;
   }
   if (frames === 0) return null;

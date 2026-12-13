@@ -388,6 +388,9 @@ describe('GET/PATCH /api/admin/routes/{id} (spec §8.4, §5.4, §7.10)', () => {
     routeUpdate.mockResolvedValue({} as never);
     stopDeleteMany.mockResolvedValue({ count: 0 } as never);
     stopCreateMany.mockResolvedValue({ count: 0 } as never);
+    prismaTransaction.mockImplementation(
+      (async (ops: Promise<unknown>[]) => Promise.all(ops)) as never,
+    );
   });
   afterEach(() => vi.restoreAllMocks());
 

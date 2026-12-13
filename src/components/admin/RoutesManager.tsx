@@ -423,9 +423,10 @@ export function RoutesManager({
       setSaving(false);
       return;
     }
-    setFormSuccess(editingId ? 'Rota güncellendi.' : 'Rota oluşturuldu.');
+    const wasEdit = editingId !== null && editingId !== 'new';
     setSaving(false);
     resetForm();
+    setFormSuccess(wasEdit ? 'Rota güncellendi.' : 'Rota oluşturuldu.');
     loadList();
   }
 
@@ -464,7 +465,7 @@ export function RoutesManager({
             </div>
             <div className={styles.fieldRow}>
               <label htmlFor="route-slug">Slug *</label>
-              <input id="route-slug" value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} disabled={formDisabled} required />
+              <input id="route-slug" value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} disabled={formDisabled || !canWrite} required />
             </div>
           </div>
           <TranslationsInput idPrefix="route-name" label="Rota Adı" value={form.name} onChange={handleNameChange} required disabled={formDisabled} />
@@ -472,26 +473,26 @@ export function RoutesManager({
           <div className={styles.fieldGrid}>
             <div className={styles.fieldRow}>
               <label htmlFor="route-theme">Tema</label>
-              <input id="route-theme" value={form.theme} onChange={(e) => setForm({ ...form, theme: e.target.value })} disabled={formDisabled} maxLength={50} />
+              <input id="route-theme" value={form.theme} onChange={(e) => setForm({ ...form, theme: e.target.value })} disabled={formDisabled || !canWrite} maxLength={50} />
             </div>
             <div className={styles.fieldRow}>
               <label htmlFor="route-transport">Ulaşım *</label>
-              <select id="route-transport" value={form.transport} onChange={(e) => setForm({ ...form, transport: e.target.value })} disabled={formDisabled}>
+              <select id="route-transport" value={form.transport} onChange={(e) => setForm({ ...form, transport: e.target.value })} disabled={formDisabled || !canWrite}>
                 {TRANSPORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.labelTr}</option>)}
               </select>
             </div>
             <div className={styles.fieldRow}>
               <label htmlFor="route-duration">Süre (dk)</label>
-              <input id="route-duration" type="number" min={1} max={1440} value={form.durationMin} onChange={(e) => setForm({ ...form, durationMin: e.target.value })} disabled={formDisabled} />
+              <input id="route-duration" type="number" min={1} max={1440} value={form.durationMin} onChange={(e) => setForm({ ...form, durationMin: e.target.value })} disabled={formDisabled || !canWrite} />
             </div>
             <div className={styles.fieldRow}>
               <label htmlFor="route-difficulty">Zorluk</label>
-              <input id="route-difficulty" value={form.difficulty} onChange={(e) => setForm({ ...form, difficulty: e.target.value })} disabled={formDisabled} maxLength={20} />
+              <input id="route-difficulty" value={form.difficulty} onChange={(e) => setForm({ ...form, difficulty: e.target.value })} disabled={formDisabled || !canWrite} maxLength={20} />
             </div>
           </div>
           <div className={styles.fieldRow}>
-            <label><input type="checkbox" checked={form.accessible} onChange={(e) => setForm({ ...form, accessible: e.target.checked })} disabled={formDisabled} /> Engel Erişimi</label>
-            <label><input type="checkbox" checked={form.featured} onChange={(e) => setForm({ ...form, featured: e.target.checked })} disabled={formDisabled} /> Öne Çıkan</label>
+            <label><input type="checkbox" checked={form.accessible} onChange={(e) => setForm({ ...form, accessible: e.target.checked })} disabled={formDisabled || !canWrite} /> Engel Erişimi</label>
+            <label><input type="checkbox" checked={form.featured} onChange={(e) => setForm({ ...form, featured: e.target.checked })} disabled={formDisabled || !canWrite} /> Öne Çıkan</label>
             {canPublish ? <label><input type="checkbox" checked={form.published} onChange={(e) => setForm({ ...form, published: e.target.checked })} /> Yayınla</label> : null}
           </div>
 
@@ -618,6 +619,7 @@ export function RoutesManager({
     <section aria-labelledby="routes-title">
       <h1 className={styles.pageTitle} id="routes-title">Rotalar</h1>
       <p className={styles.pageDesc}>Şehir içi kültürel rotaların yönetimi.</p>
+      {formSuccess ? <p className={styles.successText}>{formSuccess}</p> : null}
       {listError ? <p className={styles.errorAlert}>{listError}</p> : null}
       <div className={styles.actions}>
         <label>

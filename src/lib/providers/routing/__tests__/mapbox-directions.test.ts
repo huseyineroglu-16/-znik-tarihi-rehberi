@@ -97,9 +97,11 @@ function expectedWaypoints(input: ReturnType<typeof makeInput>): LatLng[] {
   const local = optimizeStopOrder(input);
   const byId = new Map(input.stops.map((s) => [s.id, s.position] as const));
   const ordered = local.orderedStopIds.map((id) => byId.get(id)!);
-  const start = input.start ?? input.stops[0]!.position;
-  const hasEnd = input.end !== undefined;
-  return hasEnd ? [start, ...ordered, input.end!] : [start, ...ordered];
+  return [
+    ...(input.start !== undefined ? [input.start] : []),
+    ...ordered,
+    ...(input.end !== undefined ? [input.end] : []),
+  ];
 }
 
 const fetchMock = vi.fn();
@@ -294,14 +296,14 @@ describe('mapbox-directions adapter — başarı yolu', () => {
     expect(result.legs).toHaveLength(26);
   });
 
-  it('start verilmezse yerel çekirdek semantiği: ilk durak başlangıç olur', async () => {
+  it('start verilmezse yerel çekirdek semantiği: fazladan start bacağı eklenmez', async () => {
     const input = makeInput([
       ['a', P.ayaSofya],
       ['b', P.yesilCami],
       ['c', P.nilufer],
     ]);
     const waypoints = expectedWaypoints(input);
-    expect(waypoints).toHaveLength(4); // start(=stops[0]) + 3 durak (end yok → son durakta biter)
+    expect(waypoints).toHaveLength(3); // 3 durak (start ve end yok → spurious leg YOK)
 
     fetchMock.mockImplementation(async (url: string) =>
       okDirections(waypointsFromUrl(url)),
@@ -309,7 +311,7 @@ describe('mapbox-directions adapter — başarı yolu', () => {
     const provider = createMapboxDirectionsRoutingProvider();
     const result = await provider.optimizeStops(input);
 
-    expect(result.legs).toHaveLength(3); // kontrat: durak sayısı (end yok → spurious leg YOK)
+    expect(result.legs).toHaveLength(2); // 3 durak arasında 2 leg
     expect(result.orderedStopIds).toEqual(
       optimizeStopOrder(input).orderedStopIds,
     );

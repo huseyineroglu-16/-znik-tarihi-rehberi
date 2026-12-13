@@ -2,33 +2,28 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/prisma';
 import { writeAuditLog } from '@/lib/audit/writeAuditLog';
 import { AUDIT_ACTIONS } from '@/lib/audit/events';
-import { extractAuditRequestContext } from '@/lib/audit/request-context';
 import { withApiHandler } from '@/lib/api-security/withApiHandler';
-import { getDummyPasswordHash, verifyPassword } from '@/lib/auth/password';
-import { resetLoginFailures } from '@/lib/auth/lockout';
-import { normalizeAndValidateEmail } from '@/lib/auth/validation';
-import { AUTH_BODY_MAX_BYTES } from '@/lib/auth/validation';
+import { requireRole, requireRoleErrorResponse } from '@/lib/auth/requireRole';
+import { revokeAllUserSessions } from '@/lib/auth/session';
+import { AUTH_BODY_MAX_BYTES, normalizeAndValidateEmail } from '@/lib/auth/validation';
 
 /**
- * POST /api/admin/auth/reset-mfa (spec §6.2 acil durum — self-service).
+ * POST /api/admin/auth/reset-mfa (spec §6.2 — SUPER_ADMIN yetkili MFA sıfırlama).
  *
- * Yalnızca e-posta + parola ile doğrulanmış kullanıcı MFA'sını sıfırlayabilir.
- * MFA sıfırlanınca:
- *  - mfaEnabled = false
- *  - mfaEnforced = true (tekrar kurulum zorunlu)
- *  - mfaSecretEncrypted = null (eski secret silinir)
- *  - lastTotpTimeStep = null
- *  - lastTotpCodeHash = null
- *  - failedLoginCount = 0 (kilit varsa açılır)
- *
- * Güvenlik:
- *  - Parola doğrulamasından GEÇMİŞ kullanıcı kendi MFA'sını sıfırlayabilir
- *  - Audit log'a yazılır
- *  - Rate limit: adminLogin ile aynı (5/15dk)
+ * Kimliksiz self-service MFA sıfırlama güvenlik açığı oluşturduğu için
+ * yalnızca oturum + MFA + CSRF doğrulanmış SUPER_ADMIN hedef kullanıcının
+ * MFA kaydını sıfırlayabilir. Sıfırlama sonrası hedef kullanıcının tüm
+ * mevcut oturumları iptal edilir ve fail-closed audit yazılır.
  */
 export const POST = withApiHandler(
-  { rateLimit: 'adminLogin', methods: ['POST'], maxBodyBytes: AUTH_BODY_MAX_BYTES },
-  async ({ request, body }) => {
+  { rateLimit: 'adminMutation', methods: ['POST'], maxBodyBytes: AUTH_BODY_MAX_BYTES },
+  async ({ request, body, requestContext }) => {
+    const auth = await requireRole(request, ['SUPER_ADMIN'], { mutation: true });
+    if (!auth.ok) {
+      const err = requireRoleErrorResponse(auth);
+      return NextResponse.json(err.body, { status: err.status });
+    }
+
     if (!body) {
       return NextResponse.json(
         { error: { code: 'BAD_REQUEST', message: 'Geçersiz istek gövdesi.' } },
@@ -36,77 +31,86 @@ export const POST = withApiHandler(
       );
     }
 
-    const emailResult = normalizeAndValidateEmail(body.email);
-    const password = body.password;
-    if (!emailResult.ok || typeof password !== 'string' || password.length === 0) {
+    const rawAdminUserId =
+      typeof body.adminUserId === 'string' && body.adminUserId.trim().length > 0
+        ? body.adminUserId.trim()
+        : null;
+    const emailResult =
+      body.email !== undefined ? normalizeAndValidateEmail(body.email) : null;
+
+    if (!rawAdminUserId && (!emailResult || !emailResult.ok)) {
       return NextResponse.json(
-        { error: { code: 'INVALID_CREDENTIALS', message: 'E-posta veya parola hatalı.' } },
-        { status: 401 },
+        {
+          error: {
+            code: 'BAD_REQUEST',
+            message: 'Hedef kullanıcı için adminUserId veya geçerli email gereklidir.',
+          },
+        },
+        { status: 400 },
       );
     }
 
     const user = await prisma.adminUser.findUnique({
-      where: { email: emailResult.email },
+      where: rawAdminUserId
+        ? { id: rawAdminUserId }
+        : { email: (emailResult as { ok: true; email: string }).email },
       select: {
         id: true,
         email: true,
-        passwordHash: true,
-        isActive: true,
+        mfaEnabled: true,
+        mfaEnforced: true,
+        mfaSecretEncrypted: true,
       },
     });
 
     if (!user) {
-      await verifyPassword(password, await getDummyPasswordHash());
       return NextResponse.json(
-        { error: { code: 'INVALID_CREDENTIALS', message: 'E-posta veya parola hatalı.' } },
-        { status: 401 },
+        { error: { code: 'NOT_FOUND', message: 'Yönetici kullanıcı bulunamadı.' } },
+        { status: 404 },
       );
     }
 
-    if (!user.isActive) {
-      await verifyPassword(password, await getDummyPasswordHash());
-      return NextResponse.json(
-        { error: { code: 'INVALID_CREDENTIALS', message: 'E-posta veya parola hatalı.' } },
-        { status: 401 },
-      );
-    }
-
-    const passwordOk = await verifyPassword(password, user.passwordHash);
-    if (!passwordOk) {
-      return NextResponse.json(
-        { error: { code: 'INVALID_CREDENTIALS', message: 'E-posta veya parola hatalı.' } },
-        { status: 401 },
-      );
-    }
-
-    // MFA sıfırlama
     await prisma.adminUser.update({
       where: { id: user.id },
       data: {
         mfaEnabled: false,
-        mfaEnforced: true, // tekrar kurulum zorunlu
+        mfaEnforced: true,
         mfaSecretEncrypted: null,
         lastTotpTimeStep: null,
         lastTotpCodeHash: null,
         lastTotpUsedAt: null,
-        failedLoginCount: 0,
-        lockedUntil: null,
       },
     });
 
-    // Audit log
-    const ctx = extractAuditRequestContext(request);
-    await writeAuditLog({
-      actorId: user.id,
+    await revokeAllUserSessions(user.id);
+
+    const audit = await writeAuditLog({
+      actorId: auth.session.adminUserId,
       action: AUDIT_ACTIONS.UPDATE,
       entityType: 'admin_user',
       entityId: user.id,
-      afterData: { mfaEnabled: false },
-      ipAddress: ctx.ipAddress,
-      userAgent: ctx.userAgent,
-      requestId: ctx.requestId,
+      beforeData: { mfaEnabled: user.mfaEnabled },
+      afterData: { mfaEnabled: false, mfaReset: true },
+      ipAddress: requestContext.ipAddress,
+      userAgent: requestContext.userAgent,
+      requestId: requestContext.requestId,
       result: 'success',
     });
+
+    if (!audit.ok) {
+      await prisma.adminUser.update({
+        where: { id: user.id },
+        data: {
+          mfaEnabled: user.mfaEnabled,
+          mfaEnforced: user.mfaEnforced,
+          mfaSecretEncrypted: user.mfaSecretEncrypted,
+        },
+      });
+      return NextResponse.json(
+        { error: { code: 'AUDIT_FAILED', message: 'İşlem denetim günlüğüne yazılamadı.' } },
+        { status: 500 },
+      );
+    }
 
     return NextResponse.json({ ok: true }, { status: 200 });
   },

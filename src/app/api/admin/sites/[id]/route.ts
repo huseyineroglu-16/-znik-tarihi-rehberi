@@ -2,7 +2,11 @@ import { NextResponse } from 'next/server';
 import type { RestorationStatus } from '@prisma/client';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db/prisma';
-import { requireRole, requireRoleErrorResponse } from '@/lib/auth/requireRole';
+import {
+  requireRole,
+  requireRoleErrorResponse,
+  requireSessionCityAccess,
+} from '@/lib/auth/requireRole';
 import { writeAuditLog } from '@/lib/audit/writeAuditLog';
 import { AUDIT_ACTIONS } from '@/lib/audit/events';
 import { ApiError } from '@/lib/api-security/safeError';
@@ -182,13 +186,19 @@ async function rejectTranslatorFieldEscalation(
 export const GET = withApiHandler<{ id: string }>(
   { rateLimit: 'adminMutation', methods: ['GET'] },
   async ({ request, params }) => {
+    const auth = await requireRole(request, SITE_READ_ROLES);
+    if (!auth.ok) {
+      const error = requireRoleErrorResponse(auth);
+      return NextResponse.json(error.body, { status: error.status });
+    }
+
     const id = validateDbId(params.id, 'id');
     const site = await loadSite(id);
     if (!site || site.deletedAt) throw new ApiError('NOT_FOUND', 'Eser bulunamadı.');
 
-    const auth = await requireRole(request, SITE_READ_ROLES, { cityId: site.cityId });
-    if (!auth.ok) {
-      const error = requireRoleErrorResponse(auth);
+    const cityAuth = await requireSessionCityAccess(request, auth.session, site.cityId);
+    if (!cityAuth.ok) {
+      const error = requireRoleErrorResponse(cityAuth);
       return NextResponse.json(error.body, { status: error.status });
     }
 
@@ -199,6 +209,14 @@ export const GET = withApiHandler<{ id: string }>(
 export const PATCH = withApiHandler<{ id: string }>(
   { rateLimit: 'adminMutation', methods: ['PATCH'] },
   async ({ request, params, body, requestContext }) => {
+    // TRANSLATOR bu endpoint'e erişebilir ama alan kümesi kısıtlıdır.
+    const translatorRoles = [...SITE_WRITE_ROLES, 'TRANSLATOR'] as const;
+    const auth = await requireRole(request, translatorRoles, { mutation: true });
+    if (!auth.ok) {
+      const error = requireRoleErrorResponse(auth);
+      return NextResponse.json(error.body, { status: error.status });
+    }
+
     const id = validateDbId(params.id, 'id');
     if (!body) throw new ApiError('BAD_REQUEST', 'Geçersiz istek gövdesi.');
     rejectUnknownFields(body, PATCH_ALLOWED_FIELDS);
@@ -206,14 +224,9 @@ export const PATCH = withApiHandler<{ id: string }>(
     const site = await loadSite(id);
     if (!site || site.deletedAt) throw new ApiError('NOT_FOUND', 'Eser bulunamadı.');
 
-    // TRANSLATOR bu endpoint'e erişebilir ama alan kümesi kısıtlıdır.
-    const translatorRoles = [...SITE_WRITE_ROLES, 'TRANSLATOR'] as const;
-    const auth = await requireRole(request, translatorRoles, {
-      mutation: true,
-      cityId: site.cityId,
-    });
-    if (!auth.ok) {
-      const error = requireRoleErrorResponse(auth);
+    const cityAuth = await requireSessionCityAccess(request, auth.session, site.cityId);
+    if (!cityAuth.ok) {
+      const error = requireRoleErrorResponse(cityAuth);
       return NextResponse.json(error.body, { status: error.status });
     }
 
@@ -278,7 +291,7 @@ export const PATCH = withApiHandler<{ id: string }>(
           });
         }
         if (value !== null) data[field] = value;
-        else data[field] = null;
+        else data[field] = Prisma.DbNull;
       }
     }
 
@@ -311,13 +324,17 @@ export const PATCH = withApiHandler<{ id: string }>(
     if (visitDurationMin !== undefined) data.visitDurationMin = visitDurationMin;
 
     const openingHours = optionalOpeningHours(body, 'openingHours');
-    if (openingHours !== undefined) data.openingHours = openingHours;
+    if (openingHours !== undefined) {
+      data.openingHours = openingHours === null ? Prisma.DbNull : openingHours;
+    }
 
     const accessibility = optionalJsonRecord(body, 'accessibility', {
       maxKeys: 20,
       maxValueLength: 200,
     });
-    if (accessibility !== undefined) data.accessibility = accessibility;
+    if (accessibility !== undefined) {
+      data.accessibility = accessibility === null ? Prisma.DbNull : accessibility;
+    }
 
     const restorationStatusRaw = optionalBoundedString(body, 'restorationStatus', { max: 20 });
     if (restorationStatusRaw !== undefined && restorationStatusRaw !== null) {
@@ -388,6 +405,8 @@ export const PATCH = withApiHandler<{ id: string }>(
     if (Object.keys(data).length === 0) {
       return NextResponse.json({ id: site.id, unchanged: true });
     }
+    const changedFields = Object.keys(data);
+    data.updatedBy = auth.session.adminUserId;
 
     // ---- Güncelleme ----
     await prisma.site.update({ where: { id: site.id }, data });
@@ -407,12 +426,12 @@ export const PATCH = withApiHandler<{ id: string }>(
       beforeData: {
         slug: site.slug,
         published: site.published,
-        ...(publishTransition ? {} : { changedFields: Object.keys(data) }),
+        ...(publishTransition ? {} : { changedFields }),
       },
       afterData: publishTransition
         ? { published }
         : {
-            changedFields: Object.keys(data),
+            changedFields,
             ...(locationOverrideReason !== undefined
               ? { locationOutsideBoundingBox: true, locationOverrideReason }
               : {}),
@@ -471,17 +490,20 @@ export const PATCH = withApiHandler<{ id: string }>(
 export const DELETE = withApiHandler<{ id: string }>(
   { rateLimit: 'adminMutation', methods: ['DELETE'] },
   async ({ request, params, requestContext }) => {
+    // Editor silemez (§5.1) — SITE_DELETE_ROLES (DB lookup öncesi faz-1).
+    const auth = await requireRole(request, SITE_DELETE_ROLES, { mutation: true });
+    if (!auth.ok) {
+      const error = requireRoleErrorResponse(auth);
+      return NextResponse.json(error.body, { status: error.status });
+    }
+
     const id = validateDbId(params.id, 'id');
     const site = await loadSite(id);
     if (!site || site.deletedAt) throw new ApiError('NOT_FOUND', 'Eser bulunamadı.');
 
-    // Editor silemez (§5.1) — SITE_DELETE_ROLES.
-    const auth = await requireRole(request, SITE_DELETE_ROLES, {
-      mutation: true,
-      cityId: site.cityId,
-    });
-    if (!auth.ok) {
-      const error = requireRoleErrorResponse(auth);
+    const cityAuth = await requireSessionCityAccess(request, auth.session, site.cityId);
+    if (!cityAuth.ok) {
+      const error = requireRoleErrorResponse(cityAuth);
       return NextResponse.json(error.body, { status: error.status });
     }
 

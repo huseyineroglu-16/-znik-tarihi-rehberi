@@ -1,10 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import type { LanguageCode, MapStyleId } from '@/lib/providers/types';
 import { languageUrl } from '@/lib/seo/page-metadata';
-import { getCurrentStyle, setStyle } from '@/lib/map/style-store';
+import { getCurrentStyle, setStyle, subscribeStyle } from '@/lib/map/style-store';
 
 /**
  * CityQuickActions — Şehir sayfalarında sağ üstte yüzen hızlı eylem butonları
@@ -50,8 +50,12 @@ export function CityQuickActions({
   const menuRef = useRef<HTMLDivElement | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
 
-  // Mevcut stili store'dan oku (server component ile uyum için varsayılan)
-  const currentStyle = getCurrentStyle();
+  // Mevcut stile abone ol (SSR snapshot: 'standard')
+  const currentStyle = useSyncExternalStore(
+    subscribeStyle,
+    getCurrentStyle,
+    (): MapStyleId => 'standard',
+  );
 
   // Dropdown'u dışarı tıklandığında kapat
   useEffect(() => {
@@ -66,9 +70,12 @@ export function CityQuickActions({
         setMenuOpen(false);
       }
     }
-    // Hemen tıklama — açılır açılmaz kapanmasın
-    setTimeout(() => document.addEventListener('click', handleClick), 0);
-    return () => document.removeEventListener('click', handleClick);
+    // Hemen tıklama — açılır açılmaz kapanmasın; timer cleanup'ta iptal edilir.
+    const timerId = setTimeout(() => document.addEventListener('click', handleClick), 0);
+    return () => {
+      clearTimeout(timerId);
+      document.removeEventListener('click', handleClick);
+    };
   }, [menuOpen]);
 
   const toggleMenu = useCallback(() => {

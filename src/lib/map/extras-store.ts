@@ -43,7 +43,20 @@ function shallowMapPropsEqual(
 
   if (a.routeLines.length !== b.routeLines.length) return false;
   for (let i = 0; i < a.routeLines.length; i++) {
-    if (a.routeLines[i]!.id !== b.routeLines[i]!.id) return false;
+    const la = a.routeLines[i]!;
+    const lb = b.routeLines[i]!;
+    if (la.id !== lb.id || la.role !== lb.role) return false;
+    if (la.points !== lb.points) {
+      if (la.points.length !== lb.points.length) return false;
+      for (let j = 0; j < la.points.length; j++) {
+        if (
+          la.points[j]!.lat !== lb.points[j]!.lat ||
+          la.points[j]!.lng !== lb.points[j]!.lng
+        ) {
+          return false;
+        }
+      }
+    }
   }
 
   const ulA = a.userLocation;

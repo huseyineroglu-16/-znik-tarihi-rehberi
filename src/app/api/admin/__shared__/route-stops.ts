@@ -132,11 +132,11 @@ export async function validateRouteStops(
   }
   if (placeIds.size > 0) {
     const found = await prisma.place.findMany({
-      where: { id: { in: [...placeIds] }, cityId },
+      where: { id: { in: [...placeIds] }, cityId, deletedAt: null },
       select: { id: true },
     });
     if (found.length !== placeIds.size) {
-      throw stopError('tüm mekan durakları bu şehirde olmalı');
+      throw stopError('tüm mekan durakları bu şehirde ve silinmemiş olmalı');
     }
   }
   if (photoPointIds.size > 0) {

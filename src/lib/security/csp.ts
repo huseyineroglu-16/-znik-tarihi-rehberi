@@ -93,7 +93,10 @@ export function buildContentSecurityPolicy(
   const cdn = cdnOrigin();
 
   const viewerBlob = profile.allowViewerBlob === true ? ['blob:'] : [];
-  const imgSrc = ["'self'", 'data:', ...viewerBlob, ...(cdn ? [cdn] : [])];
+  // img-src'de blob: 3D poster SHA-256 doğrulama önizlemesi (Model3DViewer) ve
+  // admin ikon önizlemesi (CategoriesManager) için gereklidir; connect/media
+  // blob'u yalnızca sandbox viewer profilinde açılır.
+  const imgSrc = ["'self'", 'data:', 'blob:', ...(cdn ? [cdn] : [])];
   const mediaSrc = ["'self'", ...viewerBlob, ...(cdn ? [cdn] : [])];
   // connect-src: yalnızca API (self), harita servisi (spec §9.4/§11.1) ve
   // CDN origin (Faz 6: 3D GLB fetch — model-viewer — ve offline paket

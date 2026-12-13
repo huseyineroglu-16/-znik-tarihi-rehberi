@@ -1,1 +1,0 @@
-{"nodes": [{"id": "skill_audit_logging", "label": "audit-logging", "file_type": "concept", "source_file": ".opencode/skills/audit-logging/SKILL.md", "rationale": "Canonical policy for audit log writing and schema."}], "edges": [], "hyperedges": []}

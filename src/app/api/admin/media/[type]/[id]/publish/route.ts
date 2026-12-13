@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server';
-import { requireRole, requireRoleErrorResponse } from '@/lib/auth/requireRole';
+import {
+  requireRole,
+  requireRoleErrorResponse,
+  requireSessionCityAccess,
+} from '@/lib/auth/requireRole';
 import { writeAuditLog } from '@/lib/audit/writeAuditLog';
 import { AUDIT_ACTIONS } from '@/lib/audit/events';
 import { validateDbId } from '@/lib/api-security/validate';
@@ -50,26 +54,28 @@ export const POST = withApiHandler<{ type: string; id: string }>(
     methods: ['POST'],
   },
   async ({ request, params, requestContext }) => {
+    // ---- Faz-1 yetkilendirme (DB lookup öncesi) ----
+    const auth = await requireRole(request, ['CONTENT_ADMIN', 'SUPER_ADMIN'], {
+      mutation: true,
+    });
+    if (!auth.ok) {
+      const error = requireRoleErrorResponse(auth);
+      return NextResponse.json(error.body, { status: error.status });
+    }
+
     // ---- Parametre doğrulama ----
     const mediaType = parseMediaTypeParam(params.type);
     const id = validateDbId(params.id, 'id');
 
     // ---- Kayıt yükleme ----
     const record = await fetchMediaRecord(mediaType, id);
-    // cityId'siz kayıt bu endpoint'ten yayınlanamaz (fail-closed): cityAccess
-    // işletilemez. Kanonik upload akışı her zaman cityId yazar; şehirsiz
-    // kayıt buraya gelemez — varlık sızdırmadan reddedilir.
     if (!record || !record.cityId) {
       throw new ApiError('NOT_FOUND', 'Kayıt bulunamadı.');
     }
 
-    // ---- Yetkilendirme (kanonik) ----
-    const auth = await requireRole(request, ['CONTENT_ADMIN', 'SUPER_ADMIN'], {
-      mutation: true,
-      cityId: record.cityId,
-    });
-    if (!auth.ok) {
-      const error = requireRoleErrorResponse(auth);
+    const cityAuth = await requireSessionCityAccess(request, auth.session, record.cityId);
+    if (!cityAuth.ok) {
+      const error = requireRoleErrorResponse(cityAuth);
       return NextResponse.json(error.body, { status: error.status });
     }
 

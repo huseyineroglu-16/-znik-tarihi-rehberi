@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { ApiError } from '@/lib/api-security/safeError';
 import { validateEnumValue } from '@/lib/api-security/validate';
 import { isValidSlugFormat } from '@/lib/seo/slugs';
@@ -242,6 +243,8 @@ export function parsePlaceBody(
  * belirsizliğine de düşülmez). cityId/publishedAt/createdBy/updatedBy
  * çağıran route'a aittir.
  */
+const NULLABLE_JSON_FIELDS = new Set(['description', 'openingHours', 'accessibility']);
+
 export function placeDataFromValues(
   values: PlaceBodyValues,
   options: { omitNulls?: boolean } = {},
@@ -274,7 +277,7 @@ export function placeDataFromValues(
   for (const [key, value] of entries) {
     if (value === undefined) continue;
     if (value === null && options.omitNulls) continue;
-    data[key] = value;
+    data[key] = value === null && NULLABLE_JSON_FIELDS.has(key) ? Prisma.DbNull : value;
   }
   return data;
 }

@@ -32,10 +32,10 @@ export function publishedSitesWhere(
   extra?: Prisma.SiteWhereInput,
 ): Prisma.SiteWhereInput {
   return {
+    ...(extra ?? {}),
     ...publishedScope(),
     cityId,
     city: publishedCityWhere(),
-    ...(extra ?? {}),
   };
 }
 
@@ -68,10 +68,10 @@ export function publishedRoutesWhere(
   extra?: Prisma.RouteTemplateWhereInput,
 ): Prisma.RouteTemplateWhereInput {
   return {
+    ...(extra ?? {}),
     published: true,
     cityId,
     city: publishedCityWhere(),
-    ...(extra ?? {}),
   };
 }
 
@@ -82,11 +82,11 @@ export function publishedPlacesWhere(
   extra?: Prisma.PlaceWhereInput,
 ): Prisma.PlaceWhereInput {
   return {
+    ...(extra ?? {}),
     published: true,
     deletedAt: null,
     cityId,
     city: publishedCityWhere(),
-    ...(extra ?? {}),
   };
 }
 
@@ -96,11 +96,17 @@ export function publishedPlacesWhere(
  * moderationStatus=APPROVED + malwareScanStatus=CLEAN savunma derinliği
  * (§7.2, §7.7, §10.4): publishedSiteModelsWhere ile tutarlı —
  * INFECTED/ERROR/PENDING veya moderasyonu bekleyen ses kaydı published=true
- * olsa bile public API'de DÖNMEZ.
+ * olsa bile public API'de DÖNMEZ. Bağlı bir site varsa o site da published
+ * ve soft-delete edilmemiş olmalıdır.
  */
 export function publishedAudiosWhere(
   extra?: Prisma.AudioWhereInput,
 ): Prisma.AudioWhereInput {
+  const existingAnd = extra?.AND
+    ? Array.isArray(extra.AND)
+      ? extra.AND
+      : [extra.AND]
+    : [];
   return {
     ...(extra ?? {}),
     published: true,
@@ -108,6 +114,15 @@ export function publishedAudiosWhere(
     moderationStatus: 'APPROVED',
     fileChecksum: { not: null },
     city: publishedCityWhere(),
+    AND: [
+      ...existingAnd,
+      {
+        OR: [
+          { siteId: null },
+          { site: { ...publishedScope(), city: publishedCityWhere() } },
+        ],
+      },
+    ],
   };
 }
 
@@ -118,7 +133,7 @@ export function publishedAudiosWhere(
  * olarak sorgu katmanında da uygulanır).
  *
  * Faz 5 genişletmesi (public-web talebi, kanonik dosyada — kopya YOK):
- * üst Site published + soft-delete edilmemiş olmalı.
+ * üst Site published + soft-delete edilmemiş ve üst City published olmalı.
  */
 export function publishedSiteModelsWhere(
   siteId: string | undefined,
@@ -131,7 +146,7 @@ export function publishedSiteModelsWhere(
     moderationStatus: 'APPROVED',
     modelFileChecksum: { not: null },
     siteId,
-    site: publishedScope(),
+    site: { ...publishedScope(), city: publishedCityWhere() },
   };
 }
 
@@ -141,9 +156,9 @@ export function publishedPhotoPointsWhere(
   extra?: Prisma.PhotoPointWhereInput,
 ): Prisma.PhotoPointWhereInput {
   return {
+    ...(extra ?? {}),
     published: true,
     cityId,
     city: publishedCityWhere(),
-    ...(extra ?? {}),
   };
 }

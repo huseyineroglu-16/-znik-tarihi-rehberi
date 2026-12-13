@@ -156,7 +156,11 @@ export function parseOptimizeResponse(raw: unknown): ParsedOptimizeResponse | nu
   }
 
   const legs = record.legs;
-  if (!Array.isArray(legs) || legs.length !== ids.length) return null;
+  // start ve end opsiyonel: duraklar arası (ids.length - 1), +start/+end ile
+  // en fazla ids.length + 1 bacak olabilir.
+  const minLegs = Math.max(1, ids.length - 1);
+  const maxLegs = ids.length + 1;
+  if (!Array.isArray(legs) || legs.length < minLegs || legs.length > maxLegs) return null;
   const parsedLegs: {
     readonly distanceMeters: number;
     readonly durationMin: number;

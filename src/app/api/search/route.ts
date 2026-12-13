@@ -24,6 +24,11 @@ import type { LanguageCode } from '@/lib/providers/types';
  *  - Sonuç sayısı sınırlı (≤ 20/kategori).
  */
 
+/** Türkçe İ/I/ı/i uyumlu arama normalizasyonu (birleşen nokta U+0307 temizlenir). */
+function normalizeSearchText(text: string): string {
+  return text.toLocaleLowerCase('tr-TR').replace(/\u0307/g, '');
+}
+
 const QUERY_MAX_LENGTH = 100;
 const MAX_RESULTS_PER_TYPE = 20;
 
@@ -58,7 +63,7 @@ export const GET = withApiHandler(
       cityId = city.id;
     }
 
-    const needle = q.toLowerCase();
+    const needle = normalizeSearchText(q);
 
     const [sites, places] = await Promise.all([
       prisma.site.findMany({
@@ -88,17 +93,17 @@ export const GET = withApiHandler(
     ]);
 
     const matchesSite = (s: (typeof sites)[number]) =>
-      s.slug.includes(needle) ||
-      resolveTranslation(s.name, lang).toLowerCase().includes(needle) ||
+      normalizeSearchText(s.slug).includes(needle) ||
+      normalizeSearchText(resolveTranslation(s.name, lang)).includes(needle) ||
       (s.shortDescription
-        ? resolveTranslation(s.shortDescription, lang).toLowerCase().includes(needle)
+        ? normalizeSearchText(resolveTranslation(s.shortDescription, lang)).includes(needle)
         : false);
 
     const matchesPlace = (p: (typeof places)[number]) =>
-      p.slug.includes(needle) ||
-      resolveTranslation(p.name, lang).toLowerCase().includes(needle) ||
+      normalizeSearchText(p.slug).includes(needle) ||
+      normalizeSearchText(resolveTranslation(p.name, lang)).includes(needle) ||
       (p.description
-        ? resolveTranslation(p.description, lang).toLowerCase().includes(needle)
+        ? normalizeSearchText(resolveTranslation(p.description, lang)).includes(needle)
         : false);
 
     return Response.json({

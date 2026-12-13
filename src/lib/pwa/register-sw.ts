@@ -14,12 +14,18 @@ export function registerServiceWorker(): void {
   if (!window.isSecureContext) return; // HTTPS zorunlu (spec §14.2)
   if (!('serviceWorker' in navigator)) return;
 
-  window.addEventListener('load', () => {
+  const register = () => {
     navigator.serviceWorker
       .register('/sw.js', { scope: '/' })
       .catch((err) => {
         // Kayıt hatası sessizce loglanır; sayfa işlevselliği etkilenmez.
         console.warn('[pwa] service worker registration failed', err);
       });
-  });
+  };
+
+  if (typeof document !== 'undefined' && document.readyState === 'complete') {
+    register();
+  } else {
+    window.addEventListener('load', register, { once: true });
+  }
 }

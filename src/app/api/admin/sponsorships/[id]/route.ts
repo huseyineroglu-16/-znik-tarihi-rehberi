@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db/prisma';
-import { requireRole, requireRoleErrorResponse } from '@/lib/auth/requireRole';
+import {
+  requireRole,
+  requireRoleErrorResponse,
+  requireSessionCityAccess,
+} from '@/lib/auth/requireRole';
 import { writeAuditLog } from '@/lib/audit/writeAuditLog';
 import { AUDIT_ACTIONS } from '@/lib/audit/events';
 import { ApiError } from '@/lib/api-security/safeError';
@@ -79,6 +83,12 @@ async function loadSponsorship(id: string): Promise<
 export const PATCH = withApiHandler<{ id: string }>(
   { rateLimit: 'adminMutation', methods: ['PATCH'] },
   async ({ request, params, body, requestContext }) => {
+    const auth = await requireRole(request, PLACE_WRITE_ROLES, { mutation: true });
+    if (!auth.ok) {
+      const error = requireRoleErrorResponse(auth);
+      return NextResponse.json(error.body, { status: error.status });
+    }
+
     const id = validateDbId(params.id, 'id');
     if (!body) throw new ApiError('BAD_REQUEST', 'Geçersiz istek gövdesi.');
     rejectUnknownFields(body, PATCH_ALLOWED_FIELDS);
@@ -86,12 +96,9 @@ export const PATCH = withApiHandler<{ id: string }>(
     const sponsorship = await loadSponsorship(id);
     if (!sponsorship) throw new ApiError('NOT_FOUND', 'Sponsorluk bulunamadı.');
 
-    const auth = await requireRole(request, PLACE_WRITE_ROLES, {
-      mutation: true,
-      cityId: sponsorship.cityId,
-    });
-    if (!auth.ok) {
-      const error = requireRoleErrorResponse(auth);
+    const cityAuth = await requireSessionCityAccess(request, auth.session, sponsorship.cityId);
+    if (!cityAuth.ok) {
+      const error = requireRoleErrorResponse(cityAuth);
       return NextResponse.json(error.body, { status: error.status });
     }
 
@@ -102,8 +109,9 @@ export const PATCH = withApiHandler<{ id: string }>(
       data.label = sanitizeTranslations(requireTranslations(body, 'label'));
     }
     if (body.campaign !== undefined) {
-      // PATCH semantiği: null → temizle; değer → kanonik doğrula+sanitize.
-      data.campaign = optionalTranslations(body, 'campaign');
+      // PATCH semantiği: null → Prisma.DbNull ile temizle; değer → kanonik doğrula+sanitize.
+      const campaign = optionalTranslations(body, 'campaign');
+      data.campaign = campaign === null ? Prisma.DbNull : campaign;
     }
     const active = optionalBoolean(body, 'active');
     if (active !== undefined) data.active = active;

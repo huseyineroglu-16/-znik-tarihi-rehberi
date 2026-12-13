@@ -56,8 +56,16 @@ function isCacheableResponse(response) {
   if (!response) return false;
   if (response.type !== 'basic' && response.type !== 'default') return false;
   if (response.status !== 200) return false;
-  // Set-Cookie'li yanıt asla cache'lenmez (oturum sızıntısı önlenir).
-  if (response.headers && response.headers.get('set-cookie')) return false;
+  if (response.headers) {
+    // Set-Cookie'li yanıt asla cache'lenmez (oturum sızıntısı önlenir).
+    if (response.headers.get('set-cookie')) return false;
+    // Tarayıcılar Set-Cookie/Cookie başlıklarını SW'den gizlediğinden
+    // Cache-Control: no-store / private başlığı da zorunlu olarak denetlenir.
+    var cacheControl = response.headers.get('cache-control');
+    if (cacheControl && /\b(no-store|private)\b/i.test(cacheControl)) {
+      return false;
+    }
+  }
   return true;
 }
 

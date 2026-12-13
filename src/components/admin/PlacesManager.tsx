@@ -152,12 +152,43 @@ export function PlacesManager({ role, cities }: { role: AdminRole; cities: Admin
     setPlaceFormOpen(true);
   }
 
-  function openPlaceEdit(row: AdminPlaceRow) {
+  async function openPlaceEdit(row: AdminPlaceRow) {
     setEditingPlaceId(row.id);
-    setPlaceForm({ ...EMPTY_PLACE, slug: row.slug, category: row.category, cityId: row.cityId ?? '' });
     setPlaceError(null);
     setPlaceSuccess(null);
+    const baseForm: PlaceFormState = {
+      ...EMPTY_PLACE,
+      slug: row.slug,
+      category: row.category,
+      cityId: row.cityId ?? '',
+    };
+    setPlaceForm(baseForm);
     setPlaceFormOpen(true);
+
+    const detail = await adminApiFetch<{ place?: Record<string, unknown> }>(
+      ADMIN_API.place(row.id),
+    );
+    if (!detail.ok || !detail.data?.place) return;
+    const p = detail.data.place;
+    const trEn = (val: unknown) => {
+      const obj = val && typeof val === 'object' ? (val as Record<string, unknown>) : {};
+      return {
+        tr: typeof obj.tr === 'string' ? obj.tr : '',
+        en: typeof obj.en === 'string' ? obj.en : '',
+      };
+    };
+    setPlaceForm({
+      cityId: typeof p.cityId === 'string' ? p.cityId : row.cityId ?? '',
+      slug: typeof p.slug === 'string' ? p.slug : row.slug,
+      name: trEn(p.name),
+      category: typeof p.category === 'string' ? p.category : row.category,
+      description: trEn(p.description),
+      lat: p.lat != null ? String(p.lat) : '',
+      lng: p.lng != null ? String(p.lng) : '',
+      address: typeof p.address === 'string' ? p.address : '',
+      phone: typeof p.phone === 'string' ? p.phone : '',
+      website: typeof p.website === 'string' ? p.website : '',
+    });
   }
 
   async function handlePlaceSubmit(event: React.FormEvent) {
@@ -166,12 +197,20 @@ export function PlacesManager({ role, cities }: { role: AdminRole; cities: Admin
     setPlaceSuccess(null);
     setPlaceBusy(true);
     try {
-      const payload = {
-        cityId: placeForm.cityId,
+      const namePayload: Record<string, string> = {};
+      if (placeForm.name.tr.trim()) namePayload.tr = placeForm.name.tr;
+      if (placeForm.name.en.trim()) namePayload.en = placeForm.name.en;
+
+      const descPayload: Record<string, string> = {};
+      if (placeForm.description.tr.trim()) descPayload.tr = placeForm.description.tr;
+      if (placeForm.description.en.trim()) descPayload.en = placeForm.description.en;
+
+      const payload: Record<string, unknown> = {
+        ...(!editingPlaceId ? { cityId: placeForm.cityId } : {}),
         slug: placeForm.slug,
-        name: { ...(placeForm.name.tr ? { tr: placeForm.name.tr } : {}), ...(placeForm.name.en ? { en: placeForm.name.en } : {}) },
+        name: namePayload,
         category: placeForm.category,
-        description: placeForm.description.tr || placeForm.description.en ? placeForm.description : undefined,
+        description: Object.keys(descPayload).length > 0 ? descPayload : undefined,
         lat: Number(placeForm.lat),
         lng: Number(placeForm.lng),
         address: placeForm.address.trim() || undefined,

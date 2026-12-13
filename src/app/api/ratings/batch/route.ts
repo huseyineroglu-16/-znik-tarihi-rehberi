@@ -1,16 +1,17 @@
 import { ApiError } from '@/lib/api-security/safeError';
-import { validateCitySlug } from '@/lib/api-security/validate';
+import { validateCitySlug, validateContentSlug } from '@/lib/api-security/validate';
 import { withApiHandler } from '@/lib/api-security/withApiHandler';
 import { findPublishedCityBySlug } from '@/lib/api/public-queries';
+import { publishedSitesWhere } from '@/lib/db/published';
 import { prisma } from '@/lib/db/prisma';
 
 /**
  * GET /api/ratings/batch?citySlug=iznik&slugs=ayasofyacami,romatiyatrosu
  *
- * Returns average rating and count for multiple sites by slug.
- * Only published sites return data (fail-closed for unpublished).
+ * Returns average rating and count for multiple published sites by slug.
+ * Unpublished or non-existent slugs are omitted (fail-closed).
  *
- * Response: { [slug]: { average: number|null, count: number } }
+ * Response: { ratings: { [slug]: { average: number|null, count: number } } }
  */
 export const GET = withApiHandler(
   { rateLimit: 'publicRead', methods: ['GET'] },
@@ -25,19 +26,23 @@ export const GET = withApiHandler(
     if (!slugsRaw) {
       throw new ApiError('VALIDATION_ERROR', 'slugs parametresi gerekli.');
     }
-    const slugs = slugsRaw.split(',').filter(Boolean);
-    if (slugs.length === 0 || slugs.length > 50) {
+    const rawSlugs = slugsRaw
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (rawSlugs.length === 0 || rawSlugs.length > 50) {
       throw new ApiError('VALIDATION_ERROR', '1-50 arası slug gönderilmelidir.');
     }
+    const slugs = Array.from(new Set(rawSlugs.map((s) => validateContentSlug(s, 'slugs'))));
 
     const city = await findPublishedCityBySlug(citySlug);
     if (!city) {
       throw new ApiError('NOT_FOUND', 'Şehir bulunamadı.');
     }
 
-    // Published site ID'lerini slug'dan bul
+    // Kanonik publishedSitesWhere ile yalnızca yayınlı ve silinmemiş eserler.
     const siteRows = await prisma.site.findMany({
-      where: { cityId: city.id, published: true, deletedAt: null, slug: { in: slugs } },
+      where: publishedSitesWhere(city.id, { slug: { in: slugs } }),
       select: { id: true, slug: true },
     });
 
@@ -46,16 +51,17 @@ export const GET = withApiHandler(
     }
 
     const siteIds = siteRows.map((s) => s.id);
-    const rows = await prisma.siteRating.groupBy({
+    const rows = (await prisma.siteRating.groupBy({
       by: ['siteId'],
       where: { siteId: { in: siteIds } },
       _avg: { score: true },
       _count: true,
-    }) as any;
+    })) as Array<{ siteId: string; _avg?: { score: number | null }; _count: number }>;
 
-    // Slug'a göre indexle
+    // Prototip anahtarı çakışmasına kapalı map (yalnızca published site'lar döner).
     const idToSlug = new Map(siteRows.map((s) => [s.id, s.slug]));
-    const ratings: Record<string, { average: number | null; count: number }> = {};
+    const ratings: Record<string, { average: number | null; count: number }> =
+      Object.create(null);
     for (const row of rows) {
       const slug = idToSlug.get(row.siteId);
       if (slug) {
@@ -65,10 +71,10 @@ export const GET = withApiHandler(
         };
       }
     }
-    // Puanı olmayan eserler için varsayılan
-    for (const slug of slugs) {
-      if (!(slug in ratings)) {
-        ratings[slug] = { average: null, count: 0 };
+    // Puanı olmayan YAYINLI eserler için varsayılan (yayınlanmamış slug'lar sızdırılmaz).
+    for (const site of siteRows) {
+      if (!Object.prototype.hasOwnProperty.call(ratings, site.slug)) {
+        ratings[site.slug] = { average: null, count: 0 };
       }
     }
 

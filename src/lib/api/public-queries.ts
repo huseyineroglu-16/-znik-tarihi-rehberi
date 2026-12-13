@@ -354,6 +354,7 @@ export interface PublicRouteStop {
 }
 
 export interface PublicRouteDetail extends PublicRouteListItem {
+  geometry: unknown;
   stops: PublicRouteStop[];
 }
 
@@ -371,6 +372,7 @@ export async function findPublishedRouteBySlug(
     where: publishedRoutesWhere(cityId, { slug: routeSlug }),
     select: {
       ...ROUTE_LIST_SELECT,
+      geometry: true,
       stops: {
         orderBy: { order: 'asc' },
         where: {

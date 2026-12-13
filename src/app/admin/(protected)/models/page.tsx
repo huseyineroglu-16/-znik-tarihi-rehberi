@@ -1,4 +1,6 @@
 import { requireAdminPageSession, getAuthorizedCities, getAuthorizedSites } from '@/lib/admin-ui/server-data';
+import { canAccessNavItem } from '@/lib/admin-ui/navigation';
+import { AccessDeniedPanel } from '@/components/admin/AccessDeniedPanel';
 import { MediaUploadForm } from '@/components/admin/MediaUploadForm';
 import { MediaStatusList } from '@/components/admin/MediaStatusList';
 import styles from '@/components/admin/admin.module.css';
@@ -14,6 +16,9 @@ import styles from '@/components/admin/admin.module.css';
  */
 export default async function AdminModelsPage() {
   const session = await requireAdminPageSession();
+  if (!canAccessNavItem(session.user.role, '/admin/models')) {
+    return <AccessDeniedPanel role={session.user.role} />;
+  }
   const [cities, sites] = await Promise.all([
     getAuthorizedCities(session.adminUserId, session.user.role),
     getAuthorizedSites(session.adminUserId, session.user.role),

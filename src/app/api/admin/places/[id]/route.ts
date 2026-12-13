@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db/prisma';
-import { requireRole, requireRoleErrorResponse } from '@/lib/auth/requireRole';
+import {
+  requireRole,
+  requireRoleErrorResponse,
+  requireSessionCityAccess,
+} from '@/lib/auth/requireRole';
 import { writeAuditLog } from '@/lib/audit/writeAuditLog';
 import { AUDIT_ACTIONS } from '@/lib/audit/events';
 import { ApiError } from '@/lib/api-security/safeError';
@@ -10,6 +14,7 @@ import { withApiHandler } from '@/lib/api-security/withApiHandler';
 import { PUBLISH_OFF, PUBLISH_ON, optionalBoolean } from '../../__shared__/json-fields';
 import {
   PLACE_DELETE_ROLES,
+  PLACE_READ_ROLES,
   PLACE_WRITE_ROLES,
   PUBLISH_ROLES,
 } from '../../__shared__/roles';
@@ -100,9 +105,39 @@ async function loadPlace(id: string): Promise<PlaceRecord | null> {
   }) as unknown as Promise<PlaceRecord | null>);
 }
 
+export const GET = withApiHandler<{ id: string }>(
+  { rateLimit: 'adminMutation', methods: ['GET'] },
+  async ({ request, params }) => {
+    const auth = await requireRole(request, PLACE_READ_ROLES);
+    if (!auth.ok) {
+      const error = requireRoleErrorResponse(auth);
+      return NextResponse.json(error.body, { status: error.status });
+    }
+
+    const id = validateDbId(params.id, 'id');
+    const place = await loadPlace(id);
+    if (!place || place.deletedAt) throw new ApiError('NOT_FOUND', 'Mekan bulunamadı.');
+
+    const cityAuth = await requireSessionCityAccess(request, auth.session, place.cityId);
+    if (!cityAuth.ok) {
+      const error = requireRoleErrorResponse(cityAuth);
+      return NextResponse.json(error.body, { status: error.status });
+    }
+
+    return NextResponse.json({ place });
+  },
+);
+
 export const PATCH = withApiHandler<{ id: string }>(
   { rateLimit: 'adminMutation', methods: ['PATCH'] },
   async ({ request, params, body, requestContext }) => {
+    // ---- Faz-1 yetkilendirme (DB lookup öncesi — 404 existence oracle önleme) ----
+    const auth = await requireRole(request, PLACE_WRITE_ROLES, { mutation: true });
+    if (!auth.ok) {
+      const error = requireRoleErrorResponse(auth);
+      return NextResponse.json(error.body, { status: error.status });
+    }
+
     const id = validateDbId(params.id, 'id');
     if (!body) throw new ApiError('BAD_REQUEST', 'Geçersiz istek gövdesi.');
     rejectUnknownFields(body, PLACE_PATCH_ALLOWED_FIELDS);
@@ -110,13 +145,9 @@ export const PATCH = withApiHandler<{ id: string }>(
     const place = await loadPlace(id);
     if (!place || place.deletedAt) throw new ApiError('NOT_FOUND', 'Mekan bulunamadı.');
 
-    // ---- Yetkilendirme (kanonik; mutasyon → CSRF + cityAccess) ----
-    const auth = await requireRole(request, PLACE_WRITE_ROLES, {
-      mutation: true,
-      cityId: place.cityId,
-    });
-    if (!auth.ok) {
-      const error = requireRoleErrorResponse(auth);
+    const cityAuth = await requireSessionCityAccess(request, auth.session, place.cityId);
+    if (!cityAuth.ok) {
+      const error = requireRoleErrorResponse(cityAuth);
       return NextResponse.json(error.body, { status: error.status });
     }
 
@@ -232,17 +263,20 @@ export const PATCH = withApiHandler<{ id: string }>(
 export const DELETE = withApiHandler<{ id: string }>(
   { rateLimit: 'adminMutation', methods: ['DELETE'] },
   async ({ request, params, requestContext }) => {
+    // ---- Faz-1 yetkilendirme (place yönetimi — §5.1 Sponsor Manager dahil) ----
+    const auth = await requireRole(request, PLACE_DELETE_ROLES, { mutation: true });
+    if (!auth.ok) {
+      const error = requireRoleErrorResponse(auth);
+      return NextResponse.json(error.body, { status: error.status });
+    }
+
     const id = validateDbId(params.id, 'id');
     const place = await loadPlace(id);
     if (!place || place.deletedAt) throw new ApiError('NOT_FOUND', 'Mekan bulunamadı.');
 
-    // ---- Yetkilendirme (place yönetimi — §5.1 Sponsor Manager dahil) ----
-    const auth = await requireRole(request, PLACE_DELETE_ROLES, {
-      mutation: true,
-      cityId: place.cityId,
-    });
-    if (!auth.ok) {
-      const error = requireRoleErrorResponse(auth);
+    const cityAuth = await requireSessionCityAccess(request, auth.session, place.cityId);
+    if (!cityAuth.ok) {
+      const error = requireRoleErrorResponse(cityAuth);
       return NextResponse.json(error.body, { status: error.status });
     }
 

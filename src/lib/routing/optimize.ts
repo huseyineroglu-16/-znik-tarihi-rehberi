@@ -166,22 +166,35 @@ export function optimizeStopOrder(input: OptimizeStopsInput): OptimizedRoute {
   }
 
   const speedKmh = TRANSPORT_SPEED_KMH[transportMode];
-  const startPoint = input.start ?? stops[0]!.position;
+  const hasStart = input.start !== undefined;
   const hasEnd = input.end !== undefined;
-  const endPoint = hasEnd ? input.end : null;
+  const nnStartPoint = hasStart ? input.start! : stops[0]!.position;
 
-  // Nokta uzayı: [duraklar..., startPoint, (?endPoint)]
-  // stop i → i; start → n.
+  // Nokta uzayı: [duraklar..., (?startPoint), (?endPoint)]
   const n = stops.length;
   const points: LatLng[] = stops.map((s) => s.position);
-  points.push(startPoint);
-  if (hasEnd) points.push(endPoint!);
+  let startIdx = -1;
+  if (hasStart) {
+    startIdx = points.length;
+    points.push(input.start!);
+  }
+  let endIdx = -1;
+  if (hasEnd) {
+    endIdx = points.length;
+    points.push(input.end!);
+  }
 
-  const nn = nearestNeighborOrder(stops, startPoint);
-  const optimized = twoOpt(points, nn, input.start !== undefined, hasEnd);
-
-  // Yol: start → duraklar (optimize sıra) → (?end)
-  const pathIndexes: number[] = hasEnd ? [n, ...optimized, n + 1] : [n, ...optimized];
+  const nn = nearestNeighborOrder(stops, nnStartPoint);
+  // Sabit start/end uçları 2-opt yoluna dahil edilir: böylece uç noktalar
+  // sabit kalırken ara duraklar gerçek start→duraklar→end mesafesine göre
+  // optimize edilir ve start belirtilmediğinde fazladan bacak oluşmaz.
+  const initialPath: number[] = [
+    ...(hasStart ? [startIdx] : []),
+    ...nn,
+    ...(hasEnd ? [endIdx] : []),
+  ];
+  const pathIndexes = twoOpt(points, initialPath, hasStart, hasEnd);
+  const optimized = pathIndexes.filter((idx) => idx < n);
 
   const legs: RouteLeg[] = [];
   let totalDistanceMeters = 0;

@@ -44,3 +44,8 @@ coverage/
 # Temp
 tmp/
 .temp/
+
+# Python virtualenvs & local graph analysis caches
+venv/
+.venv/
+graphify-out/

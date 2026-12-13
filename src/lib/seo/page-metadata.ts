@@ -37,13 +37,15 @@ export function sanitizeMetaText(value: unknown, maxLength: number): string {
   return `${cleaned.slice(0, Math.max(0, maxLength - 1)).trimEnd()}…`;
 }
 
-/** Dil varyant URL'i: varsayılan dil çıplak path, diğerleri ?lang=xx. */
+/** Dil varyant URL'i: varsayılan dil çıplak path, diğerleri ?lang=xx (veya &lang=xx). */
 export function languageUrl(
   path: string,
   lang: LanguageCode,
   defaultLang: LanguageCode,
 ): string {
-  return lang === defaultLang ? path : `${path}?lang=${lang}`;
+  if (lang === defaultLang) return path;
+  const separator = path.includes('?') ? '&' : '?';
+  return `${path}${separator}lang=${lang}`;
 }
 
 export interface PageMetadataInput {

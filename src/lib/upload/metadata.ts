@@ -118,18 +118,19 @@ function stripWavInfo(bytes: Uint8Array): { data: Uint8Array; stripped: string[]
     const chunkSize = view.getUint32(offset + 4, true);
     const dataStart = offset + 8;
     if (dataStart + chunkSize > bytes.length) break; // bozuk — orijinal döner
+    const paddedEnd = Math.min(bytes.length, dataStart + chunkSize + (chunkSize % 2));
     if (chunkId === 'LIST') {
       stripped = ['riff-list-info'];
     } else {
-      keep.push([offset, dataStart + chunkSize]);
+      keep.push([offset, paddedEnd]);
     }
-    offset = dataStart + chunkSize + (chunkSize % 2);
+    offset = paddedEnd;
   }
   if (stripped.length === 0) return { data: bytes, stripped: [] };
   const totalSize = keep.reduce((sum, [s, e]) => sum + (e - s), 0);
-  const out = new Uint8Array(8 + totalSize);
-  out.set(bytes.subarray(0, 8), 0); // 'RIFF' + yer tutucu boyut
-  let cursor = 8;
+  const out = new Uint8Array(12 + totalSize);
+  out.set(bytes.subarray(0, 12), 0); // 'RIFF' + yer tutucu boyut + 'WAVE'
+  let cursor = 12;
   for (const [s, e] of keep) {
     out.set(bytes.subarray(s, e), cursor);
     cursor += e - s;
@@ -211,7 +212,9 @@ export function sanitizeByKind(
   data: Uint8Array,
   mime: string,
 ): Promise<SanitizeResult> | SanitizeResult {
-  if (kind === 'image' || kind === 'poster') return sanitizeImage(data);
+  if (kind === 'image' || kind === 'poster' || kind === 'marker_icon') {
+    return sanitizeImage(data);
+  }
   if (kind === 'audio') return sanitizeAudio(data, mime);
   return sanitizeModel(data);
 }

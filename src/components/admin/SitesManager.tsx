@@ -75,7 +75,24 @@ function translationsPayload(value: TranslationsValue): Record<string, string> |
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
-function buildSitePayload(form: SiteFormState, isEditing: boolean): Record<string, unknown> {
+function buildSitePayload(
+  form: SiteFormState,
+  isEditing: boolean,
+  mayEditMetadata: boolean,
+): Record<string, unknown> {
+  // TRANSLATOR yalnızca çeviri/SEO metin alanlarını gönderebilir (spec §21.2);
+  // aksi halde backend rejectTranslatorFieldEscalation 403 döner.
+  if (isEditing && !mayEditMetadata) {
+    return {
+      name: translationsPayload(form.name),
+      shortDescription: translationsPayload(form.shortDescription),
+      longDescription: translationsPayload(form.longDescription),
+      metaTitle: form.metaTitle.trim().length > 0 ? form.metaTitle.trim() : undefined,
+      metaDescription:
+        form.metaDescription.trim().length > 0 ? form.metaDescription.trim() : undefined,
+    };
+  }
+
   const duration = Number(form.visitDurationMin);
   const payload: Record<string, unknown> = {
     slug: form.slug,
@@ -201,7 +218,7 @@ export function SitesManager({ role, cities }: { role: AdminRole; cities: AdminC
     setFormSuccess(null);
     setBusy(true);
     try {
-      const payload = buildSitePayload(form, editingId !== null);
+      const payload = buildSitePayload(form, editingId !== null, mayEditMetadata);
       const result = editingId
         ? await adminApiFetch<unknown>(ADMIN_API.site(editingId), {
             method: 'PATCH',

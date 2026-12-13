@@ -2,7 +2,11 @@ import { NextResponse } from 'next/server';
 import type { TransportMode } from '@prisma/client';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db/prisma';
-import { requireRole, requireRoleErrorResponse } from '@/lib/auth/requireRole';
+import {
+  requireRole,
+  requireRoleErrorResponse,
+  requireSessionCityAccess,
+} from '@/lib/auth/requireRole';
 import { writeAuditLog } from '@/lib/audit/writeAuditLog';
 import { AUDIT_ACTIONS } from '@/lib/audit/events';
 import { ApiError } from '@/lib/api-security/safeError';
@@ -155,13 +159,19 @@ async function rejectTranslatorFieldEscalation(
 export const GET = withApiHandler<{ id: string }>(
   { rateLimit: 'adminMutation', methods: ['GET'] },
   async ({ request, params }) => {
+    const auth = await requireRole(request, ROUTE_READ_ROLES);
+    if (!auth.ok) {
+      const error = requireRoleErrorResponse(auth);
+      return NextResponse.json(error.body, { status: error.status });
+    }
+
     const id = validateDbId(params.id, 'id');
     const route = await loadRoute(id);
     if (!route) throw new ApiError('NOT_FOUND', 'Rota bulunamadı.');
 
-    const auth = await requireRole(request, ROUTE_READ_ROLES, { cityId: route.cityId });
-    if (!auth.ok) {
-      const error = requireRoleErrorResponse(auth);
+    const cityAuth = await requireSessionCityAccess(request, auth.session, route.cityId);
+    if (!cityAuth.ok) {
+      const error = requireRoleErrorResponse(cityAuth);
       return NextResponse.json(error.body, { status: error.status });
     }
 
@@ -172,6 +182,13 @@ export const GET = withApiHandler<{ id: string }>(
 export const PATCH = withApiHandler<{ id: string }>(
   { rateLimit: 'adminMutation', methods: ['PATCH'], maxBodyBytes: 64 * 1024 },
   async ({ request, params, body, requestContext }) => {
+    const translatorRoles = [...ROUTE_WRITE_ROLES, 'TRANSLATOR'] as const;
+    const auth = await requireRole(request, translatorRoles, { mutation: true });
+    if (!auth.ok) {
+      const error = requireRoleErrorResponse(auth);
+      return NextResponse.json(error.body, { status: error.status });
+    }
+
     const id = validateDbId(params.id, 'id');
     if (!body) throw new ApiError('BAD_REQUEST', 'Geçersiz istek gövdesi.');
     rejectUnknownFields(body, PATCH_ALLOWED_FIELDS);
@@ -179,13 +196,9 @@ export const PATCH = withApiHandler<{ id: string }>(
     const route = await loadRoute(id);
     if (!route) throw new ApiError('NOT_FOUND', 'Rota bulunamadı.');
 
-    const translatorRoles = [...ROUTE_WRITE_ROLES, 'TRANSLATOR'] as const;
-    const auth = await requireRole(request, translatorRoles, {
-      mutation: true,
-      cityId: route.cityId,
-    });
-    if (!auth.ok) {
-      const error = requireRoleErrorResponse(auth);
+    const cityAuth = await requireSessionCityAccess(request, auth.session, route.cityId);
+    if (!cityAuth.ok) {
+      const error = requireRoleErrorResponse(cityAuth);
       return NextResponse.json(error.body, { status: error.status });
     }
 
@@ -246,7 +259,9 @@ export const PATCH = withApiHandler<{ id: string }>(
     }
 
     const description = optionalTranslations(body, 'description');
-    if (description !== undefined) data.description = description;
+    if (description !== undefined) {
+      data.description = description === null ? Prisma.DbNull : description;
+    }
 
     const theme = optionalBoundedString(body, 'theme', { max: 50 });
     if (theme !== undefined) data.theme = theme;
@@ -284,7 +299,7 @@ export const PATCH = withApiHandler<{ id: string }>(
     // ---- §5.4: published rota için description ZORUNLU (birleşik kontrol) ----
     const nextPublished = (data.published as boolean | undefined) ?? route.published;
     const nextDescription =
-      (data.description as object | null | undefined) ?? route.description;
+      description !== undefined ? description : route.description;
     if (nextPublished && (nextDescription === null || nextDescription === undefined)) {
       throw new ApiError('VALIDATION_ERROR', 'Yayınlanmış rota için açıklama zorunludur.', {
         details: { fields: [{ field: 'description', reason: 'published=true için zorunlu' }] },
@@ -304,28 +319,40 @@ export const PATCH = withApiHandler<{ id: string }>(
       return NextResponse.json({ id: route.id, unchanged: true });
     }
 
-    // ---- Güncelleme ----
-    if (Object.keys(data).length > 0) {
+    // ---- Güncelleme (durak değişimi varsa atomik transaction içinde) ----
+    if (validatedStops !== undefined) {
+      const ops = [
+        ...(Object.keys(data).length > 0
+          ? [
+              prisma.routeTemplate.update({
+                where: { id: route.id },
+                data: { ...data, updatedBy: auth.session.adminUserId },
+              }),
+            ]
+          : []),
+        prisma.routeStop.deleteMany({ where: { routeId: route.id } }),
+        ...(validatedStops.length > 0
+          ? [
+              prisma.routeStop.createMany({
+                data: validatedStops.map((stop) => ({
+                  routeId: route.id,
+                  siteId: stop.siteId ?? null,
+                  placeId: stop.placeId ?? null,
+                  photoPointId: stop.photoPointId ?? null,
+                  order: stop.order,
+                  ...(stop.visitTimeMin !== undefined ? { visitTimeMin: stop.visitTimeMin } : {}),
+                  ...(stop.note !== undefined ? { note: stop.note } : {}),
+                })),
+              }),
+            ]
+          : []),
+      ];
+      await prisma.$transaction(ops);
+    } else if (Object.keys(data).length > 0) {
       await prisma.routeTemplate.update({
         where: { id: route.id },
         data: { ...data, updatedBy: auth.session.adminUserId },
       });
-    }
-    if (validatedStops !== undefined) {
-      await prisma.routeStop.deleteMany({ where: { routeId: route.id } });
-      if (validatedStops.length > 0) {
-        await prisma.routeStop.createMany({
-          data: validatedStops.map((stop) => ({
-            routeId: route.id,
-            siteId: stop.siteId ?? null,
-            placeId: stop.placeId ?? null,
-            photoPointId: stop.photoPointId ?? null,
-            order: stop.order,
-            ...(stop.visitTimeMin !== undefined ? { visitTimeMin: stop.visitTimeMin } : {}),
-            ...(stop.note !== undefined ? { note: stop.note } : {}),
-          })),
-        });
-      }
     }
 
     // ---- Audit: publish geçişi → publish/unpublish; değilse update ----
@@ -408,17 +435,20 @@ export const PATCH = withApiHandler<{ id: string }>(
 export const DELETE = withApiHandler<{ id: string }>(
   { rateLimit: 'adminMutation', methods: ['DELETE'] },
   async ({ request, params, requestContext }) => {
+    // Editor silemez (§5.1) — ROUTE_DELETE_ROLES (DB lookup öncesi faz-1).
+    const auth = await requireRole(request, ROUTE_DELETE_ROLES, { mutation: true });
+    if (!auth.ok) {
+      const error = requireRoleErrorResponse(auth);
+      return NextResponse.json(error.body, { status: error.status });
+    }
+
     const id = validateDbId(params.id, 'id');
     const route = await loadRoute(id);
     if (!route) throw new ApiError('NOT_FOUND', 'Rota bulunamadı.');
 
-    // Editor silemez (§5.1) — ROUTE_DELETE_ROLES.
-    const auth = await requireRole(request, ROUTE_DELETE_ROLES, {
-      mutation: true,
-      cityId: route.cityId,
-    });
-    if (!auth.ok) {
-      const error = requireRoleErrorResponse(auth);
+    const cityAuth = await requireSessionCityAccess(request, auth.session, route.cityId);
+    if (!cityAuth.ok) {
+      const error = requireRoleErrorResponse(cityAuth);
       return NextResponse.json(error.body, { status: error.status });
     }
 

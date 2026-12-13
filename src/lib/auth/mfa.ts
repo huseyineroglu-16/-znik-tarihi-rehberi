@@ -196,10 +196,10 @@ export async function verifyAndConsumeTotpCode(
   if (delta === null) return false;
 
   const currentTimeStep = Math.floor(timestamp / 1000 / TOTP_PERIOD_SECONDS);
-  // ÖNEMLİ: delta=1 (gelecek periyot) kabul edilse bile, bir sonraki
-  // beklenen adım her zaman currentTimeStep + 1'dir. Böylece "future-lock"
-  // önlenir: delta=1 ile kaydedilen future adım bir sonraki girişi engellemez.
-  const nextExpectedTimeStep = currentTimeStep + 1;
+  // RFC 6238 §5.2 replay koruması: doğrulanan kodun gerçek zaman adımı
+  // (currentTimeStep + delta) monotonic watermark olarak saklanır. Böylece
+  // aynı 6 haneli kod window=1 sınırları boyunca 2-3 kez tekrar kullanılamaz.
+  const matchedTimeStep = currentTimeStep + delta;
 
   const codeHash = createHash('sha256')
     .update(`${adminUserId}:${code}`)
@@ -210,12 +210,12 @@ export async function verifyAndConsumeTotpCode(
       id: adminUserId,
       OR: [
         { lastTotpTimeStep: null },
-        { lastTotpTimeStep: { lt: nextExpectedTimeStep } },
+        { lastTotpTimeStep: { lt: matchedTimeStep } },
       ],
     },
     data: {
       lastTotpCodeHash: codeHash,
-      lastTotpTimeStep: nextExpectedTimeStep,
+      lastTotpTimeStep: matchedTimeStep,
       lastTotpUsedAt: new Date(timestamp),
     },
   });

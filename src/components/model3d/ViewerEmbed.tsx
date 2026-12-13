@@ -110,6 +110,16 @@ export function ViewerEmbed({
     let objectUrl: string | null = null;
     const controller = new AbortController();
     const element = viewerRef.current;
+    const handleLoad = () => {
+      if (!disposed) postStatus('loaded');
+    };
+    const handleError = () => {
+      if (!disposed) postStatus('error');
+    };
+    if (element) {
+      element.addEventListener('load', handleLoad);
+      element.addEventListener('error', handleError);
+    }
     setModelUrl(null);
 
     void (async () => {
@@ -133,24 +143,24 @@ export function ViewerEmbed({
       }
       const blob = new Blob([stableBuffer], { type: 'model/gltf-binary' });
       if (disposed) return;
+
+      // Dinamik import: model-viewer element'i src verilmeden önce tanımlanır;
+      // load/error dinleyicileri yukarıda zaten bağlı olduğundan yarış (race) oluşmaz.
+      await import('@google/model-viewer');
+      if (disposed) return;
       objectUrl = URL.createObjectURL(blob);
       setModelUrl(objectUrl);
-
-      // Dinamik import: model-viewer yalnız bu gömme sayfasında yüklenir.
-      // Import hatası (chunk yüklenemezse) da parent'a error bildirilir.
-      await import('@google/model-viewer').catch(() => {
-        if (!disposed) postStatus('error');
-      });
-      if (disposed || !element) return;
-      element.addEventListener('load', () => postStatus('loaded'));
-      element.addEventListener('error', () => postStatus('error'));
     })().catch(() => {
       if (!disposed) postStatus('error');
     });
-    
+
     return () => {
       disposed = true;
       controller.abort();
+      if (element) {
+        element.removeEventListener('load', handleLoad);
+        element.removeEventListener('error', handleError);
+      }
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [glbUrl, fileChecksum]);

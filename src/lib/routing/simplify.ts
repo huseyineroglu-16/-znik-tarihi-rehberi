@@ -157,7 +157,7 @@ export function simplifyRouteLegGeometries(
   let budgetSum = budgets.reduce((a, b) => a + b, 0);
   while (budgetSum > options.maxTotalPoints) {
     let largestIndex = -1;
-    let largestValue = 1;
+    let largestValue = 2;
     for (let i = 0; i < budgets.length; i++) {
       if (budgets[i]! > largestValue) {
         largestValue = budgets[i]!;

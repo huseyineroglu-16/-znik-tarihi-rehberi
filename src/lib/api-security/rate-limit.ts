@@ -41,13 +41,13 @@ interface Bucket {
   resetAt: number;
 }
 
-/** Bellek-içi fixed-window store (tek instance; Redis sonra infra ile). */
+/** Bellek-içi fixed-window store (kural bazlı izole kovalar — cross-rule eviction koruması). */
 export class InMemoryRateLimitStore implements RateLimitStore {
-  private readonly buckets = new Map<string, Bucket>();
-  private readonly maxKeys: number;
+  private readonly partitions = new Map<string, Map<string, Bucket>>();
+  private readonly maxKeysPerPartition: number;
 
   constructor(maxKeys = 10_000) {
-    this.maxKeys = maxKeys;
+    this.maxKeysPerPartition = maxKeys;
   }
 
   async increment(
@@ -56,12 +56,19 @@ export class InMemoryRateLimitStore implements RateLimitStore {
     limit: number,
   ): Promise<{ allowed: boolean; resetAt: number }> {
     const now = Date.now();
-    const existing = this.buckets.get(key);
+    const partitionKey = key.split('|')[0] ?? 'default';
+    let buckets = this.partitions.get(partitionKey);
+    if (!buckets) {
+      buckets = new Map<string, Bucket>();
+      this.partitions.set(partitionKey, buckets);
+    }
+
+    const existing = buckets.get(key);
 
     // Süresi geçmiş / yok → yeni pencere.
     if (!existing || existing.resetAt <= now) {
-      this.evictIfFull(now);
-      this.buckets.set(key, { count: 1, resetAt: now + windowMs });
+      this.evictIfFull(buckets, now);
+      buckets.set(key, { count: 1, resetAt: now + windowMs });
       return { allowed: true, resetAt: now + windowMs };
     }
 
@@ -69,15 +76,20 @@ export class InMemoryRateLimitStore implements RateLimitStore {
     return { allowed: existing.count <= limit, resetAt: existing.resetAt };
   }
 
-  private evictIfFull(now: number): void {
-    if (this.buckets.size < this.maxKeys) return;
-    for (const [k, b] of this.buckets) {
-      if (b.resetAt <= now) this.buckets.delete(k);
+  clear(): void {
+    this.partitions.clear();
+  }
+
+  private evictIfFull(buckets: Map<string, Bucket>, now: number): void {
+    if (buckets.size < this.maxKeysPerPartition) return;
+    for (const [k, b] of buckets) {
+      if (b.resetAt <= now) buckets.delete(k);
     }
-    // Hala doluysa keyfi bir kovayı at (kaba ama bellek güvenliği).
-    if (this.buckets.size >= this.maxKeys) {
-      const first = this.buckets.keys().next();
-      if (!first.done) this.buckets.delete(first.value);
+    // Hala doluysa yalnızca kendi kural bölümünden en eski kovayı at
+    // (public anonymousId bombardımanı adminLogin kovalarını silemez).
+    if (buckets.size >= this.maxKeysPerPartition) {
+      const first = buckets.keys().next();
+      if (!first.done) buckets.delete(first.value);
     }
   }
 }
@@ -99,8 +111,7 @@ if (process.env.NODE_ENV !== 'production') {
 /** Yalnızca test: kanonik store state'ini sıfırlar. */
 export function resetRateLimitStoreForTests(): void {
   if (rateLimitStore instanceof InMemoryRateLimitStore) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (rateLimitStore as any).buckets.clear();
+    rateLimitStore.clear();
   }
 }
 
@@ -181,6 +192,31 @@ export async function enforceRateLimit(
         },
       };
     }
+
+    // anonymousId istemci kontrollüdür: tek bir IP'nin rastgele UUID üreterek
+    // limiti sınırsız aşmasını önlemek için ek IP-bazlı üst sınır uygulanır.
+    if (
+      rule.keyBy.includes('anonymousId') &&
+      parts.anonymousId &&
+      rule.keyBy.includes('ip')
+    ) {
+      const ipKey = `${rule.name}|ip:${parts.ip}`;
+      const ipLimit = Math.max(rule.limit * 2, rule.limit);
+      const ipResult = await store.increment(ipKey, rule.windowMs, ipLimit);
+      if (!ipResult.allowed) {
+        return {
+          ok: false,
+          decision: {
+            allowed: false,
+            retryAfterSec: Math.max(
+              1,
+              Math.ceil((ipResult.resetAt - Date.now()) / 1000),
+            ),
+          },
+        };
+      }
+    }
+
     return { ok: true, decision: { allowed: true, retryAfterSec: 0 } };
   } catch (error) {
     // FAIL-CLOSED (Architect risk #4): limit servisi hata verdi → REDDET.

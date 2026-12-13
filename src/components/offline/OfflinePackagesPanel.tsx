@@ -92,15 +92,20 @@ export function OfflinePackagesPanel({ citySlug, lang }: OfflinePackagesPanelPro
         await storage.setJson(activeKey(citySlug), manifest.packageId);
       }
       setRows((prev) =>
-        prev.map((row) =>
-          row.manifest.packageId === manifest.packageId
-            ? {
-                ...row,
-                status: result.ok ? 'active' : 'error',
-                ...(result.ok ? {} : { errorReason: result.reason }),
-              }
-            : row,
-        ),
+        prev.map((row) => {
+          if (row.manifest.packageId === manifest.packageId) {
+            return {
+              ...row,
+              status: result.ok ? 'active' : 'error',
+              ...(result.ok ? {} : { errorReason: result.reason }),
+            };
+          }
+          // Yeni paket etkinleştiğinde önceki etkin satırın durumu sıfırlanır.
+          if (result.ok && row.status === 'active') {
+            return { ...row, status: 'idle', errorReason: undefined };
+          }
+          return row;
+        }),
       );
     },
     [citySlug],
@@ -201,13 +206,18 @@ export function OfflinePackagesPanel({ citySlug, lang }: OfflinePackagesPanelPro
                 </>
               ) : null}
               {status === 'error' && errorReason ? (
-                <span role="alert">
-                  {errorReason === 'checksum_mismatch'
-                    ? labels.checksumFailed
-                    : errorReason === 'quota_exceeded'
-                      ? labels.quotaFailed
-                      : labels.networkFailed}
-                </span>
+                <>
+                  <span role="alert">
+                    {errorReason === 'checksum_mismatch'
+                      ? labels.checksumFailed
+                      : errorReason === 'quota_exceeded'
+                        ? labels.quotaFailed
+                        : labels.networkFailed}
+                  </span>
+                  <button type="button" onClick={() => void download(manifest)}>
+                    {labels.retry}
+                  </button>
+                </>
               ) : null}
             </li>
           ))}

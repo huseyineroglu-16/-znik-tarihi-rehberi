@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Prisma } from '@prisma/client';
 
 vi.mock('@/lib/db/prisma', () => ({
   prisma: {
@@ -119,7 +120,7 @@ describe('PATCH /api/admin/places/[id] (spec §8.4, §5.4, §7.8)', () => {
     expect(response.status).toBe(200);
     const data = placeUpdate.mock.calls[0]![0]!.data as Record<string, unknown>;
     expect(data.website).toBeNull();
-    expect(data.description).toBeNull();
+    expect(data.description).toBe(Prisma.DbNull);
   });
 
   it('URL şema whitelist: javascript:/data:/file: → 400 (§9.5)', async () => {

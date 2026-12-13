@@ -226,8 +226,12 @@ export async function validateUpload(input: {
   // 2) Boyut limiti
   if (data.length === 0) invalidFile('boş dosya');
   if (data.length > limits.maxBytes) {
+    const limitLabel =
+      limits.maxBytes < 1024 * 1024
+        ? `${Math.floor(limits.maxBytes / 1024)} KB`
+        : `${Math.floor(limits.maxBytes / (1024 * 1024))} MB`;
     throw new ApiError('PAYLOAD_TOO_LARGE', 'Dosya boyutu limiti aşıldı.', {
-      details: { fields: [{ field: 'file', reason: `maksimum ${Math.floor(limits.maxBytes / (1024 * 1024))} MB` }] },
+      details: { fields: [{ field: 'file', reason: `maksimum ${limitLabel}` }] },
     });
   }
 

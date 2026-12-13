@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/prisma';
-import { requireRole, requireRoleErrorResponse } from '@/lib/auth/requireRole';
+import {
+  requireRole,
+  requireRoleErrorResponse,
+  requireSessionCityAccess,
+} from '@/lib/auth/requireRole';
 import { writeAuditLog } from '@/lib/audit/writeAuditLog';
 import { AUDIT_ACTIONS } from '@/lib/audit/events';
 import { ApiError } from '@/lib/api-security/safeError';
@@ -93,13 +97,19 @@ async function loadCity(id: string): Promise<CityRecord | null> {
 export const GET = withApiHandler<{ id: string }>(
   { rateLimit: 'adminMutation', methods: ['GET'] },
   async ({ request, params }) => {
+    const auth = await requireRole(request, ALL_ADMIN_ROLES);
+    if (!auth.ok) {
+      const error = requireRoleErrorResponse(auth);
+      return NextResponse.json(error.body, { status: error.status });
+    }
+
     const id = validateDbId(params.id, 'id');
     const city = await loadCity(id);
     if (!city) throw new ApiError('NOT_FOUND', 'Şehir bulunamadı.');
 
-    const auth = await requireRole(request, ALL_ADMIN_ROLES, { cityId: city.id });
-    if (!auth.ok) {
-      const error = requireRoleErrorResponse(auth);
+    const cityAuth = await requireSessionCityAccess(request, auth.session, city.id);
+    if (!cityAuth.ok) {
+      const error = requireRoleErrorResponse(cityAuth);
       return NextResponse.json(error.body, { status: error.status });
     }
 
@@ -110,6 +120,12 @@ export const GET = withApiHandler<{ id: string }>(
 export const PATCH = withApiHandler<{ id: string }>(
   { rateLimit: 'adminMutation', methods: ['PATCH'] },
   async ({ request, params, body, requestContext }) => {
+    const auth = await requireRole(request, CITY_WRITE_ROLES, { mutation: true });
+    if (!auth.ok) {
+      const error = requireRoleErrorResponse(auth);
+      return NextResponse.json(error.body, { status: error.status });
+    }
+
     const id = validateDbId(params.id, 'id');
     if (!body) throw new ApiError('BAD_REQUEST', 'Geçersiz istek gövdesi.');
     rejectUnknownFields(body, PATCH_ALLOWED_FIELDS);
@@ -117,12 +133,9 @@ export const PATCH = withApiHandler<{ id: string }>(
     const city = await loadCity(id);
     if (!city) throw new ApiError('NOT_FOUND', 'Şehir bulunamadı.');
 
-    const auth = await requireRole(request, CITY_WRITE_ROLES, {
-      mutation: true,
-      cityId: city.id,
-    });
-    if (!auth.ok) {
-      const error = requireRoleErrorResponse(auth);
+    const cityAuth = await requireSessionCityAccess(request, auth.session, city.id);
+    if (!cityAuth.ok) {
+      const error = requireRoleErrorResponse(cityAuth);
       return NextResponse.json(error.body, { status: error.status });
     }
 
@@ -201,6 +214,13 @@ export const PATCH = withApiHandler<{ id: string }>(
         });
       }
       data.defaultLang = defaultLang;
+    } else if (data.supportedLangs !== undefined) {
+      const langs = data.supportedLangs as string[];
+      if (!langs.includes(city.defaultLang)) {
+        throw new ApiError('VALIDATION_ERROR', 'Geçersiz istek gövdesi.', {
+          details: { fields: [{ field: 'supportedLangs', reason: 'mevcut defaultLang supportedLangs içinde kalmalıdır' }] },
+        });
+      }
     }
 
     const coverImage = optionalHttpUrl(body, 'coverImage');
@@ -289,16 +309,19 @@ export const PATCH = withApiHandler<{ id: string }>(
 export const DELETE = withApiHandler<{ id: string }>(
   { rateLimit: 'adminMutation', methods: ['DELETE'] },
   async ({ request, params, requestContext }) => {
+    const auth = await requireRole(request, CITY_WRITE_ROLES, { mutation: true });
+    if (!auth.ok) {
+      const error = requireRoleErrorResponse(auth);
+      return NextResponse.json(error.body, { status: error.status });
+    }
+
     const id = validateDbId(params.id, 'id');
     const city = await loadCity(id);
     if (!city) throw new ApiError('NOT_FOUND', 'Şehir bulunamadı.');
 
-    const auth = await requireRole(request, CITY_WRITE_ROLES, {
-      mutation: true,
-      cityId: city.id,
-    });
-    if (!auth.ok) {
-      const error = requireRoleErrorResponse(auth);
+    const cityAuth = await requireSessionCityAccess(request, auth.session, city.id);
+    if (!cityAuth.ok) {
+      const error = requireRoleErrorResponse(cityAuth);
       return NextResponse.json(error.body, { status: error.status });
     }
 

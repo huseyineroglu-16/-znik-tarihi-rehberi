@@ -26,7 +26,7 @@ function fieldError(field: string, reason: string): ApiError {
 
 // ─────────────────────────── Translations ───────────────────────────
 
-/** Zorunlu translation alanı (kanonik dil whitelist + uzunluk). */
+/** Zorunlu translation alanı (kanonik dil whitelist + uzunluk + kontrol karakteri temizliği). */
 export function requireTranslations(
   body: Record<string, unknown>,
   field: string,
@@ -35,7 +35,7 @@ export function requireTranslations(
   if (!isValidTranslations(value)) {
     throw fieldError(field, 'çeviri alanı biçimi geçersiz');
   }
-  return value;
+  return sanitizeTranslations(value);
 }
 
 /**

@@ -39,7 +39,7 @@ fi
 # ---- 2. Sırları üret / doldur ----
 # CRSF_SECRET
 if grep -q "^CSRF_SECRET=$" .env.local 2>/dev/null || grep -q "^CSRF_SECRET=\"\?$\"" .env.local 2>/dev/null; then
-  CSRF_SECRET=$(openssl rand -base64 32)
+  CSRF_SECRET=$(openssl rand -base64 32 2>/dev/null || true)
   # macOS: openssl yoksa başka yöntem
   if [ -z "$CSRF_SECRET" ]; then
     CSRF_SECRET=$(head -c 32 /dev/urandom | base64)
@@ -55,7 +55,7 @@ fi
 
 # TOTP_SECRET_ENCRYPTION_KEY
 if grep -q "^TOTP_SECRET_ENCRYPTION_KEY=$" .env.local 2>/dev/null || grep -q "^TOTP_SECRET_ENCRYPTION_KEY=\"\?$\"" .env.local 2>/dev/null; then
-  TOTP_KEY=$(openssl rand -base64 32)
+  TOTP_KEY=$(openssl rand -base64 32 2>/dev/null || true)
   if [ -z "$TOTP_KEY" ]; then
     TOTP_KEY=$(head -c 32 /dev/urandom | base64)
   fi
@@ -69,9 +69,9 @@ fi
 
 # ADMIN_SEED_PASSWORD (eğer boşsa)
 if grep -q "^ADMIN_SEED_PASSWORD=$" .env.local 2>/dev/null || grep -q "^ADMIN_SEED_PASSWORD=\"\?$\"" .env.local 2>/dev/null; then
-  ADMIN_PASS=$(openssl rand -base64 12 | tr -d '=+/')
+  ADMIN_PASS=$(openssl rand -base64 16 2>/dev/null | tr -d '=+/ \n' | head -c 16 || true)
   if [ -z "$ADMIN_PASS" ]; then
-    ADMIN_PASS=$(head -c 12 /dev/urandom | base64 | tr -d '=+/')
+    ADMIN_PASS=$(head -c 16 /dev/urandom | base64 | tr -d '=+/ \n' | head -c 16)
   fi
   if [[ "$OSTYPE" == "darwin"* ]]; then
     sed -i '' "s|^ADMIN_SEED_PASSWORD=.*|ADMIN_SEED_PASSWORD=${ADMIN_PASS}|" .env.local

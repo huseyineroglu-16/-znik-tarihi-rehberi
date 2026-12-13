@@ -37,7 +37,6 @@ export default function AdminLoginPage() {
   const [setupUrl, setSetupUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [resetting, setResetting] = useState(false);
 
   const secretKey = useMemo(
     () => (setupUrl ? extractSecret(setupUrl) : null),
@@ -70,8 +69,7 @@ export default function AdminLoginPage() {
         .error;
       if (err?.code === 'MFA_REQUIRED') {
         setNeedsTotp(true);
-        const otpauthUrl = (data as { otpauthUrl?: string }).otpauthUrl;
-        if (otpauthUrl) setSetupUrl(otpauthUrl);
+        setSetupUrl(null);
         setError(err.message ?? 'Çok faktörlü doğrulama kodu gerekli.');
       } else if (err?.code === 'MFA_SETUP_REQUIRED') {
         setNeedsTotp(true);
@@ -86,36 +84,6 @@ export default function AdminLoginPage() {
       setError(e instanceof Error ? e.message : 'Giriş yapılamadı.');
     } finally {
       setBusy(false);
-    }
-  }
-
-  async function handleResetMfa() {
-    if (!email || !password) {
-      setError('MFA sıfırlamak için e-posta ve parolanızı girin.');
-      return;
-    }
-    setError(null);
-    setResetting(true);
-    try {
-      const response = await fetch('/api/admin/auth/reset-mfa', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      });
-      if (response.ok) {
-        setNeedsTotp(false);
-        setSetupUrl(null);
-        setTotpCode('');
-        setError('MFA sıfırlandı! Şimdi tekrar giriş yapın, size yeni bir QR kod gösterilecek.');
-      } else {
-        const data: unknown = await response.json();
-        const msg = (data as { error?: { message?: string } })?.error?.message ?? 'MFA sıfırlanamadı.';
-        setError(msg);
-      }
-    } catch {
-      setError('MFA sıfırlanamadı. Sunucu hatası.');
-    } finally {
-      setResetting(false);
     }
   }
 
@@ -207,14 +175,9 @@ export default function AdminLoginPage() {
 
         <hr className={styles.loginDivider} />
 
-        <button
-          type="button"
-          className={styles.resetMfaBtn}
-          onClick={handleResetMfa}
-          disabled={resetting}
-        >
-          {resetting ? 'Sıfırlanıyor…' : 'MFA / Google Authenticator sıfırla (QR yeniden gösterilecek)'}
-        </button>
+        <p className={styles.loginSetupAlt}>
+          Authenticator erişiminizi kaybettiyseniz MFA sıfırlama için SUPER_ADMIN yöneticinizle iletişime geçin.
+        </p>
       </div>
     </section>
   );

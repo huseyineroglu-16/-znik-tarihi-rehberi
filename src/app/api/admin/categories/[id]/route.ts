@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db/prisma';
-import { requireRole, requireRoleErrorResponse } from '@/lib/auth/requireRole';
+import {
+  requireRole,
+  requireRoleErrorResponse,
+  requireSessionCityAccess,
+} from '@/lib/auth/requireRole';
 import { writeAuditLog } from '@/lib/audit/writeAuditLog';
 import { AUDIT_ACTIONS } from '@/lib/audit/events';
 import { ApiError } from '@/lib/api-security/safeError';
@@ -32,12 +36,17 @@ async function loadCategory(id: string): Promise<CategoryRecord | null> {
 export const GET = withApiHandler<{ id: string }>(
   { rateLimit: 'adminMutation', methods: ['GET'] },
   async ({ request, params }) => {
+    const auth = await requireRole(request, CATEGORY_READ_ROLES);
+    if (!auth.ok) {
+      const error = requireRoleErrorResponse(auth);
+      return NextResponse.json(error.body, { status: error.status });
+    }
     const id = validateDbId(params.id, 'id');
     const category = await loadCategory(id);
     if (!category) throw new ApiError('NOT_FOUND', 'Kategori bulunamadı.');
-    const auth = await requireRole(request, CATEGORY_READ_ROLES, { cityId: category.cityId });
-    if (!auth.ok) {
-      const error = requireRoleErrorResponse(auth);
+    const cityAuth = await requireSessionCityAccess(request, auth.session, category.cityId);
+    if (!cityAuth.ok) {
+      const error = requireRoleErrorResponse(cityAuth);
       return NextResponse.json(error.body, { status: error.status });
     }
     return NextResponse.json({ category });
@@ -47,15 +56,20 @@ export const GET = withApiHandler<{ id: string }>(
 export const PATCH = withApiHandler<{ id: string }>(
   { rateLimit: 'adminMutation', methods: ['PATCH'] },
   async ({ request, params, body, requestContext }) => {
+    const writeRoles = [...CATEGORY_WRITE_ROLES] as const;
+    const auth = await requireRole(request, writeRoles, { mutation: true });
+    if (!auth.ok) {
+      const error = requireRoleErrorResponse(auth);
+      return NextResponse.json(error.body, { status: error.status });
+    }
     const id = validateDbId(params.id, 'id');
     if (!body) throw new ApiError('BAD_REQUEST', 'Geçersiz istek gövdesi.');
     rejectUnknownFields(body, PATCH_ALLOWED_FIELDS);
     const category = await loadCategory(id);
     if (!category) throw new ApiError('NOT_FOUND', 'Kategori bulunamadı.');
-    const writeRoles = [...CATEGORY_WRITE_ROLES] as const;
-    const auth = await requireRole(request, writeRoles, { mutation: true, cityId: category.cityId });
-    if (!auth.ok) {
-      const error = requireRoleErrorResponse(auth);
+    const cityAuth = await requireSessionCityAccess(request, auth.session, category.cityId);
+    if (!cityAuth.ok) {
+      const error = requireRoleErrorResponse(cityAuth);
       return NextResponse.json(error.body, { status: error.status });
     }
     const data: Record<string, unknown> = {};
@@ -107,7 +121,19 @@ export const PATCH = withApiHandler<{ id: string }>(
     if (Object.keys(data).length === 0) {
       return NextResponse.json({ id: category.id, unchanged: true });
     }
-    await prisma.siteCategory.update({ where: { id: category.id }, data });
+    const slugChanged =
+      typeof data.slug === 'string' && data.slug !== category.slug;
+    if (slugChanged) {
+      await prisma.$transaction([
+        prisma.siteCategory.update({ where: { id: category.id }, data }),
+        prisma.site.updateMany({
+          where: { cityId: category.cityId, category: category.slug },
+          data: { category: data.slug as string },
+        }),
+      ]);
+    } else {
+      await prisma.siteCategory.update({ where: { id: category.id }, data });
+    }
     const audit = await writeAuditLog({
       actorId: auth.session.adminUserId, action: AUDIT_ACTIONS.UPDATE, entityType: 'site_category',
       entityId: category.id, cityId: category.cityId,
@@ -116,7 +142,14 @@ export const PATCH = withApiHandler<{ id: string }>(
       ipAddress: requestContext.ipAddress, userAgent: requestContext.userAgent, requestId: requestContext.requestId, result: 'success',
     });
     if (!audit.ok) {
-      await prisma.siteCategory.update({ where: { id: category.id }, data: { slug: category.slug, name: category.name, icon: category.icon, customIconUrl: category.customIconUrl, customIconChecksum: category.customIconChecksum } }).catch(() => undefined);
+      if (slugChanged) {
+        await prisma.$transaction([
+          prisma.siteCategory.update({ where: { id: category.id }, data: { slug: category.slug, name: category.name, icon: category.icon, customIconUrl: category.customIconUrl, customIconChecksum: category.customIconChecksum } }),
+          prisma.site.updateMany({ where: { cityId: category.cityId, category: data.slug as string }, data: { category: category.slug } }),
+        ]).catch(() => undefined);
+      } else {
+        await prisma.siteCategory.update({ where: { id: category.id }, data: { slug: category.slug, name: category.name, icon: category.icon, customIconUrl: category.customIconUrl, customIconChecksum: category.customIconChecksum } }).catch(() => undefined);
+      }
       throw new ApiError('INTERNAL_ERROR', 'Kategori güncellenemedi.');
     }
     return NextResponse.json({ id: category.id });
@@ -126,12 +159,17 @@ export const PATCH = withApiHandler<{ id: string }>(
 export const DELETE = withApiHandler<{ id: string }>(
   { rateLimit: 'adminMutation', methods: ['DELETE'] },
   async ({ request, params, requestContext }) => {
+    const auth = await requireRole(request, CATEGORY_DELETE_ROLES, { mutation: true });
+    if (!auth.ok) {
+      const error = requireRoleErrorResponse(auth);
+      return NextResponse.json(error.body, { status: error.status });
+    }
     const id = validateDbId(params.id, 'id');
     const category = await loadCategory(id);
     if (!category) throw new ApiError('NOT_FOUND', 'Kategori bulunamadı.');
-    const auth = await requireRole(request, CATEGORY_DELETE_ROLES, { mutation: true, cityId: category.cityId });
-    if (!auth.ok) {
-      const error = requireRoleErrorResponse(auth);
+    const cityAuth = await requireSessionCityAccess(request, auth.session, category.cityId);
+    if (!cityAuth.ok) {
+      const error = requireRoleErrorResponse(cityAuth);
       return NextResponse.json(error.body, { status: error.status });
     }
     const siteUsingCategory = await prisma.site.findFirst({ where: { cityId: category.cityId, category: category.slug, deletedAt: null }, select: { id: true } });

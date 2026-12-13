@@ -3,7 +3,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { MapView } from '@/components/map/MapView';
-import { RouteNavigator } from '@/components/route-navigator/RouteNavigator';
+import {
+  RouteNavigator,
+  type RouteNavigatorMapProps,
+} from '@/components/route-navigator/RouteNavigator';
 import type { NavigatorStop } from '@/components/route-navigator/navigator-core';
 import type {
   LanguageCode,
@@ -337,6 +340,31 @@ export function RouteBuilderSessionView({
 
 // ═══════════════ Bileşen ═══════════════
 
+/** Seçim aşaması: host haritasına EMPTY_EXTRAS iletir (modül kapsamı — render içi remount YOK). */
+function FlushEmptyExtras({ store }: { store: MapExtrasStore }) {
+  useEffect(() => {
+    store.setState(EMPTY_EXTRAS);
+    return () => {
+      store.setState(EMPTY_EXTRAS);
+    };
+  }, [store]);
+  return null;
+}
+
+/** Render sırasında senkron external store güncellemesini önlemek için effect köprüsü. */
+function SyncEmbeddedMapExtras({
+  store,
+  mapProps,
+}: {
+  store: MapExtrasStore;
+  mapProps: RouteNavigatorMapProps;
+}) {
+  useEffect(() => {
+    store.setState(mapProps);
+  }, [store, mapProps]);
+  return null;
+}
+
 export function RouteBuilderClient({
   sites,
   lang,
@@ -450,21 +478,6 @@ export function RouteBuilderClient({
     setSession(null);
   }
 
-  /** Seçim aşaması: host haritasına EMPTY_EXTRAS iletir (mount + unmount). */
-  function FlushEmptyExtras({
-    store: s,
-  }: {
-    store: MapExtrasStore;
-  }) {
-    useEffect(() => {
-      s.setState(EMPTY_EXTRAS);
-      return () => {
-        s.setState(EMPTY_EXTRAS);
-      };
-    }, [s]);
-    return null;
-  }
-
   const commonSheetProps = {
     lang,
     sites: sitesWithRatings,
@@ -515,12 +528,9 @@ export function RouteBuilderClient({
                 }
               : {})}
           >
-            {(mapProps) => {
-              // SENKRON: RENDER ANINDA mapProps store'a yazılır.
-              // Host'taki identity bail (shallowMapPropsEqual) sonsuz döngüyü engeller.
-              embedded.store.setState(mapProps);
-              return null;
-            }}
+            {(mapProps) => (
+              <SyncEmbeddedMapExtras store={embedded.store} mapProps={mapProps} />
+            )}
           </RouteNavigator>
         </div>
       );

@@ -7,6 +7,8 @@ import { extractList, toAdminCategoryRow, type AdminCategoryRow } from '@/lib/ad
 import { CATEGORY_ICON_LABELS } from '@/lib/providers/category-icons';
 import type { MarkerIconId } from '@/lib/providers/types';
 
+const CUSTOM_SENTINEL = '__other__';
+
 export function SiteCategorySelect({
   cityId,
   value,
@@ -23,6 +25,7 @@ export function SiteCategorySelect({
   const [categories, setCategories] = useState<AdminCategoryRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
+  const [customMode, setCustomMode] = useState(false);
 
   useEffect(() => {
     if (!cityId) {
@@ -51,25 +54,54 @@ export function SiteCategorySelect({
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [cityId]);
 
+  const matchesKnownCategory = categories.some((cat) => cat.slug === value);
+  const showCustomInput =
+    customMode || (value.length > 0 && !loading && categories.length > 0 && !matchesKnownCategory);
+  const selectValue = showCustomInput ? CUSTOM_SENTINEL : value;
+
   return (
-    <select
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      disabled={disabled || loading}
-      required={required}
-    >
-      <option value="">{loading ? 'Yükleniyor…' : error ? 'Hata oluştu' : 'Seçin…'}</option>
-      {categories.map((cat) => (
-        <option key={cat.id} value={cat.slug}>
-          {cat.customIconUrl
-            ? `🖼️ ${cat.name}`
-            : `${CATEGORY_ICON_LABELS[cat.icon as MarkerIconId]?.split(' ')[0] ?? ''} ${cat.name}`}
-        </option>
-      ))}
-      <option value="__other__">Diğer (serbest metin)</option>
-    </select>
+    <>
+      <select
+        value={selectValue}
+        onChange={(e) => {
+          const next = e.target.value;
+          if (next === CUSTOM_SENTINEL) {
+            setCustomMode(true);
+            onChange('');
+          } else {
+            setCustomMode(false);
+            onChange(next);
+          }
+        }}
+        disabled={disabled || loading}
+        required={required && !showCustomInput}
+      >
+        <option value="">{loading ? 'Yükleniyor…' : error ? 'Hata oluştu' : 'Seçin…'}</option>
+        {categories.map((cat) => (
+          <option key={cat.id} value={cat.slug}>
+            {cat.customIconUrl
+              ? `🖼️ ${cat.name}`
+              : `${CATEGORY_ICON_LABELS[cat.icon as MarkerIconId]?.split(' ')[0] ?? ''} ${cat.name}`}
+          </option>
+        ))}
+        <option value={CUSTOM_SENTINEL}>Diğer (serbest metin)</option>
+      </select>
+      {showCustomInput ? (
+        <input
+          type="text"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="Kategori slug (ör. hamam)"
+          disabled={disabled}
+          required={required}
+          maxLength={50}
+        />
+      ) : null}
+    </>
   );
 }
